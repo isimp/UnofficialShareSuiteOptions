@@ -1,0 +1,41 @@
+# Technical notes
+
+## Reaching ShareSuite
+
+ShareSuiteSettings never touches ShareSuite's code. It takes ShareSuite's `ConfigFile` from its plugin instance (GUID `com.funkfrog_sipondo.sharesuite`) and reads and writes its entries by section and key, the names every user's `com.funkfrog_sipondo.sharesuite.cfg` holds. ShareSuite reads each of these entries through `.Value` at the moment it needs it (a pickup, a money gain, a drop chance), and rebuilds its blacklists on `SettingChanged`, so a change takes effect at once.
+
+Which entries appear where follows from their names alone, in `src/SharingRules.cs` (`ShareSuiteRows`):
+
+| Rule | Entries |
+|---|---|
+| On the page | Every entry of type `bool`, `int`, `float`, `double` or `string` outside the `[Debug]` section. `NetworkMessageType` is a `short` and stays off. |
+| Sharing | Entries of `[Settings]` whose key ends in `Shared`: money, equipment and each item tier. |
+| Command choice | The sharing entries except `MoneyShared`, plus `[Balance] SacrificeFixEnabled`. |
+
+A setting or item tier ShareSuite adds later therefore shows up on the page, and gets a Command choice if it is a sharing entry, without a new version of this mod. A renamed or removed entry drops off the page; a Command choice for it is logged as missing at run start and skipped.
+
+## The settings page
+
+The rows are Risk of Options options registered under ShareSuite's GUID and name, so they form ShareSuite's page. Each keeps ShareSuite's section as its category: OptionGenerator, when installed, looks an entry up in the category named after its section and adds only those it doesn't find, so the two fill one page without doubles. The order is `[Settings]`, then *In Command runs* (this mod's entries), then ShareSuite's other sections, then *Chat*. Labels split the key into words (`WhiteItemsShared` reads *White items shared*); descriptions are ShareSuite's.
+
+Risk of Options has no field for a `double`. Each of ShareSuite's `double` entries gets a `float` stand-in of the same name in a `ConfigFile` that never saves (`SaveOnConfigSet` off, never written), and every change passes both ways. The page icon is the `icon.png` of ShareSuite's package folder, when present.
+
+## A Command run
+
+On the host (`NetworkServer.active`), `Run.onRunStartGlobal` checks Artifact of Command with `RunArtifactManager.IsArtifactEnabled(RoR2Content.Artifacts.commandArtifactDef)`. `RunPlan.Changes` turns every choice set to *On* or *Off* that differs from ShareSuite's current value into a change. `RunOverride.Start` then turns ShareSuite's `SaveOnConfigSet` off, notes each entry's value and writes the run's value.
+
+While the run lasts, nothing of it reaches ShareSuite's file. When any of ShareSuite's entries changes (the page, its `ss_` console commands), `RunOverride.SettingChanged` writes ShareSuite's own values back in memory, saves the file and puts the run's values back, so the file only ever holds ShareSuite's own settings. A changed entry set to something else than the run's value is dropped from the run and keeps the new value. The page greys out exactly the entries the run holds (`checkIfDisabled`).
+
+`Run.onRunDestroyGlobal`, and the plugin's `OnDestroy` when the game closes, call `RunOverride.End`: every held entry gets its own value back, `SaveOnConfigSet` returns to what it was, and the file is saved if it was saving before. If the game stops without either, the file still holds ShareSuite's own settings.
+
+Mods that read ShareSuite's entries once at start and keep the values see ShareSuite's own settings during a Command run, not the run's.
+
+## Chat lines
+
+Both lines are `Chat.SimpleChatMessage`s sent with `Chat.SendBroadcastChat` by the host, so every player's game shows them without this mod. `PreGameController.onPreGameControllerSetRuleBookGlobal` fires on every rule change in the lobby; `LobbyAnnouncer` posts only when Artifact of Command flips and the Command choices change what is shared, and the line for switching it off only after one for switching it on. The run line waits for the first stage's HUD and three seconds, and is skipped when ShareSuite is off or only one player is in the run (ShareSuite's own multiplayer check, including its `OverrideMultiplayerCheck`).
+
+## Building
+
+`GameReferences.props` finds the game (`Ror2Dir`, `ROR2_DIR` or the default Steam path) and a BepInEx profile with Risk of Options (`ProfileDir`, default Gale profile *Default*), and the build deploys into that profile. `dotnet build -c Release -p:LibsDir=lib` builds against the committed reference stubs instead and deploys nothing; CI does that. `tools/strip-references.ps1` writes the stubs: metadata only, every method body replaced. `lib/RiskOfOptions.dll` is a stub of Risk of Options, which is LGPL-3.0; its license is next to it as `lib/RiskOfOptions.LICENSE.txt`, and its source is at https://github.com/Rune580/RiskOfOptions.
+
+`dotnet test tests/ShareSuiteSettings.Tests` runs the requirement tests of `src/SharingRules.cs`, which needs no game assemblies.

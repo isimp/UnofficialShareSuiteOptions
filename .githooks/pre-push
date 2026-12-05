@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs the unit tests before anything is pushed, and stops the push when one fails. They build
+# the pick rules on their own and need nothing but the repository.
+#
+# Git runs hooks only from a folder it is told about, once per clone:
+#   git config core.hooksPath .githooks
+
+root="$(git rev-parse --show-toplevel)"
+
+if ! dotnet test "$root/tests/ShareSuiteSettings.Tests" --nologo --verbosity quiet; then
+    echo "pre-push: the unit tests failed, so nothing was pushed" >&2
+    exit 1
+fi

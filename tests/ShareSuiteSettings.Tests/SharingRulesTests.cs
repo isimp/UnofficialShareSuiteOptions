@@ -1,0 +1,362 @@
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+
+namespace ShareSuiteSettings.Tests
+{
+    /// <summary>
+    /// What a host and the players in their lobby need from the mod, checked through the rules the
+    /// plugin calls: the settings page, a Command run's changes and their undoing, and the chat lines.
+    /// </summary>
+    public class SharingRulesTests
+    {
+        private static readonly SettingKey Money = new SettingKey("Settings", "MoneyShared");
+        private static readonly SettingKey White = new SettingKey("Settings", "WhiteItemsShared");
+        private static readonly SettingKey Green = new SettingKey("Settings", "GreenItemsShared");
+        private static readonly SettingKey Red = new SettingKey("Settings", "RedItemsShared");
+        private static readonly SettingKey Boss = new SettingKey("Settings", "BossItemsShared");
+        private static readonly SettingKey Equipment = new SettingKey("Settings", "EquipmentShared");
+        private static readonly SettingKey SacrificeFix = new SettingKey("Balance", "SacrificeFixEnabled");
+        private static readonly SettingKey ModEnabled = new SettingKey("Settings", "ModEnabled");
+
+        /// <summary>Stands in for ShareSuite's config file: what is in memory, and what is on disk.</summary>
+        private sealed class FakeShareSuiteConfig : ISettingStore
+        {
+            public readonly Dictionary<SettingKey, bool> Values = new Dictionary<SettingKey, bool>();
+            public readonly Dictionary<SettingKey, bool> OnDisk = new Dictionary<SettingKey, bool>();
+            public bool SaveOnSet { get; set; } = true;
+
+            public FakeShareSuiteConfig(params (SettingKey key, bool value)[] values)
+            {
+                foreach (var (key, value) in values) Values[key] = value;
+                Save();
+            }
+
+            public bool TryGet(SettingKey key, out bool value) => Values.TryGetValue(key, out value);
+
+            public void Write(SettingKey key, bool value)
+            {
+                Values[key] = value;
+                if (SaveOnSet) Save();
+            }
+
+            public void Save()
+            {
+                OnDisk.Clear();
+                foreach (var pair in Values) OnDisk[pair.Key] = pair.Value;
+            }
+        }
+
+        private static FakeShareSuiteConfig SharingEverythingCommon() => new FakeShareSuiteConfig(
+            (Money, true), (White, true), (Green, true), (Red, false), (Boss, true), (Equipment, false), (SacrificeFix, true));
+
+        private static Dictionary<SettingKey, CommandChoice> OwnEssencesCommandChoices() => new Dictionary<SettingKey, CommandChoice>
+        {
+            [White] = CommandChoice.Off,
+            [Green] = CommandChoice.Off,
+            [Red] = CommandChoice.Unchanged,
+            [Boss] = CommandChoice.Off,
+            [Equipment] = CommandChoice.Unchanged,
+            [SacrificeFix] = CommandChoice.Off,
+        };
+
+        private static Dictionary<SettingKey, bool> Plan(FakeShareSuiteConfig config, bool isHost, bool commandOn,
+            Dictionary<SettingKey, CommandChoice> choices)
+            => RunPlan.Changes(isHost, commandOn, choices, key => config.TryGet(key, out bool v) ? v : (bool?)null);
+
+        // ---- The settings page ----
+
+        [Fact]
+        public void EveryItemTierAndEquipmentGetACommandChoiceButMoneyDoesNot()
+        {
+            var keys = new[] { "MoneyShared", "WhiteItemsShared", "VoidItemsShared", "RentalItemsShared", "EquipmentShared", "ModEnabled", "RichMessagesEnabled" };
+            var withChoice = keys.Where(k => ShareSuiteRows.HasCommandChoice(new SettingKey("Settings", k), SettingKind.Toggle)).ToArray();
+            Assert.Equal(new[] { "WhiteItemsShared", "VoidItemsShared", "RentalItemsShared", "EquipmentShared" }, withChoice);
+        }
+
+        [Fact]
+        public void ATierShareSuiteAddsLaterGetsACommandChoiceWithoutAnUpdateOfThisMod()
+        {
+            Assert.True(ShareSuiteRows.HasCommandChoice(new SettingKey("Settings", "ShinyItemsShared"), SettingKind.Toggle));
+        }
+
+        [Fact]
+        public void TheSacrificeDropFixGetsACommandChoice()
+        {
+            Assert.True(ShareSuiteRows.HasCommandChoice(SacrificeFix, SettingKind.Toggle));
+            Assert.False(ShareSuiteRows.HasCommandChoice(new SettingKey("Balance", "PrinterCauldronFix"), SettingKind.Toggle));
+        }
+
+        [Fact]
+        public void DebugSettingsAndTheNetworkIdStayOffThePage()
+        {
+            Assert.False(ShareSuiteRows.OnPage(new SettingKey("Debug", "GodMode"), SettingKind.Toggle));
+            Assert.False(ShareSuiteRows.OnPage(new SettingKey("Debug", "LastMessageSent"), SettingKind.Text));
+            Assert.False(ShareSuiteRows.OnPage(new SettingKey("Settings", "NetworkMessageType"), SettingKind.Other));
+        }
+
+        [Fact]
+        public void PlayerSettingsOfEveryEditableKindAreOnThePage()
+        {
+            Assert.True(ShareSuiteRows.OnPage(White, SettingKind.Toggle));
+            Assert.True(ShareSuiteRows.OnPage(new SettingKey("Balance", "BossLootCredit"), SettingKind.Number));
+            Assert.True(ShareSuiteRows.OnPage(new SettingKey("Settings", "MoneyScalar"), SettingKind.Decimal));
+            Assert.True(ShareSuiteRows.OnPage(new SettingKey("Settings", "ItemBlacklist"), SettingKind.Text));
+        }
+
+        [Fact]
+        public void PageRowsReadAsWordsNotAsConfigKeys()
+        {
+            Assert.Equal("White items shared", ShareSuiteRows.Label("WhiteItemsShared"));
+            Assert.Equal("Sacrifice fix enabled", ShareSuiteRows.Label("SacrificeFixEnabled"));
+            Assert.Equal("Drop blacklisted equipment on share", ShareSuiteRows.Label("DropBlacklistedEquipmentOnShare"));
+        }
+
+        // ---- A Command run ----
+
+        [Fact]
+        public void HostStartingACommandRunStopsSharingTheTiersSetToOff()
+        {
+            var config = SharingEverythingCommon();
+            var run = new RunOverride();
+            run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            Assert.False(config.Values[White]);
+            Assert.False(config.Values[Green]);
+            Assert.False(config.Values[Boss]);
+            Assert.False(config.Values[SacrificeFix]);
+        }
+
+        [Fact]
+        public void TiersLeftUnchangedKeepShareSuitesOwnSetting()
+        {
+            var config = SharingEverythingCommon();
+            new RunOverride().Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            Assert.True(config.Values[Money]);
+            Assert.False(config.Values[Red]);
+            Assert.False(config.Values[Equipment]);
+        }
+
+        [Fact]
+        public void ARunWithoutCommandChangesNothing()
+        {
+            var config = SharingEverythingCommon();
+            Assert.Empty(Plan(config, isHost: true, commandOn: false, OwnEssencesCommandChoices()));
+        }
+
+        [Fact]
+        public void APlayerWhoIsNotHostingChangesNothing()
+        {
+            var config = SharingEverythingCommon();
+            Assert.Empty(Plan(config, isHost: false, commandOn: true, OwnEssencesCommandChoices()));
+        }
+
+        [Fact]
+        public void AChoiceThatMatchesShareSuiteAlreadyIsNoChange()
+        {
+            var config = SharingEverythingCommon();
+            var choices = new Dictionary<SettingKey, CommandChoice> { [Red] = CommandChoice.Off, [White] = CommandChoice.On };
+            Assert.Empty(Plan(config, isHost: true, commandOn: true, choices));
+        }
+
+        [Fact]
+        public void ACommandRunsSharingIsNeverSavedToShareSuitesFile()
+        {
+            var config = SharingEverythingCommon();
+            new RunOverride().Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            Assert.True(config.OnDisk[White]);
+            Assert.True(config.OnDisk[SacrificeFix]);
+        }
+
+        [Fact]
+        public void WhenTheRunEndsShareSuitesOwnSettingsAreBackAndSavingWorksAgain()
+        {
+            var config = SharingEverythingCommon();
+            var run = new RunOverride();
+            run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            run.End();
+            Assert.True(config.Values[White] && config.Values[Green] && config.Values[Boss] && config.Values[SacrificeFix]);
+            Assert.True(config.SaveOnSet);
+            Assert.False(run.Active);
+        }
+
+        [Fact]
+        public void EditingAnotherSettingDuringTheRunSavesItWithoutTheCommandValues()
+        {
+            var config = SharingEverythingCommon();
+            var run = new RunOverride();
+            run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+
+            config.Write(Money, false);
+            run.SettingChanged(Money);
+
+            Assert.False(config.OnDisk[Money]);
+            Assert.True(config.OnDisk[White]);
+            Assert.False(config.Values[White]);
+        }
+
+        [Fact]
+        public void ChangingAChangedTierDuringTheRunKeepsTheNewValueForTheRestOfTheRunAndAfter()
+        {
+            var config = SharingEverythingCommon();
+            var run = new RunOverride();
+            run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+
+            config.Write(White, true);          // e.g. "ss_WhiteItemsShared true" in the console
+            run.SettingChanged(White);
+            Assert.True(config.Values[White]);
+            Assert.False(run.Covers(White));
+
+            config.Write(Green, false);         // the same value the run already set: nothing to keep
+            run.SettingChanged(Green);
+            Assert.True(run.Covers(Green));
+            run.End();
+
+            Assert.True(config.Values[White]);
+            Assert.True(config.OnDisk[White]);
+            Assert.False(run.Covers(White));
+            Assert.True(config.Values[Green]);
+        }
+
+        [Fact]
+        public void ThePageGreysOutExactlyTheRowsTheRunChanged()
+        {
+            var config = SharingEverythingCommon();
+            var run = new RunOverride();
+            run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            Assert.True(run.Covers(White));
+            Assert.False(run.Covers(Red));
+            run.End();
+            Assert.False(run.Covers(White));
+        }
+
+        [Fact]
+        public void ASettingShareSuiteNoLongerHasIsReportedAndSkipped()
+        {
+            var config = new FakeShareSuiteConfig((White, true), (Green, true));
+            var gone = new SettingKey("Settings", "BossItemsShared");
+            var changes = new Dictionary<SettingKey, bool> { [White] = false, [gone] = false };
+            var missing = new RunOverride().Start(changes, config);
+            Assert.Equal(new[] { gone }, missing);
+            Assert.False(config.Values[White]);
+            Assert.False(config.Values.ContainsKey(gone));
+        }
+
+        [Fact]
+        public void ASecondRunStartWithoutAnEndFirstPutsTheSettingsBack()
+        {
+            var config = SharingEverythingCommon();
+            var run = new RunOverride();
+            run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            run.Start(Plan(config, isHost: true, commandOn: false, OwnEssencesCommandChoices()), config);
+            Assert.True(config.Values[White]);
+            Assert.True(config.SaveOnSet);
+        }
+
+        [Fact]
+        public void AConfigThatWasNotSavingOnEachChangeStaysThatWay()
+        {
+            var config = SharingEverythingCommon();
+            config.SaveOnSet = false;
+            var run = new RunOverride();
+            run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            run.End();
+            Assert.False(config.SaveOnSet);
+        }
+
+        // ---- Chat lines ----
+
+        private static IEnumerable<KeyValuePair<SettingKey, bool>> Sharing(FakeShareSuiteConfig config)
+            => config.Values.Where(p => p.Key.Section == "Settings" && p.Key.Key.EndsWith("Shared", System.StringComparison.Ordinal));
+
+        [Fact]
+        public void EveryPlayerReadsWhatTheRunShares()
+        {
+            var config = SharingEverythingCommon();
+            Assert.Equal("Shared this run: white, green and boss items, plus money. Everything else stays with whoever picks it up.",
+                ChatLines.RunStart(shareSuiteOn: true, multiplayer: true, Sharing(config)));
+        }
+
+        [Fact]
+        public void ACommandRunsLineShowsTheCommandSharing()
+        {
+            var config = SharingEverythingCommon();
+            new RunOverride().Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            Assert.Equal("Shared this run: money. Everything else stays with whoever picks it up.",
+                ChatLines.RunStart(shareSuiteOn: true, multiplayer: true, Sharing(config)));
+        }
+
+        [Fact]
+        public void ARunSharingNothingSaysSo()
+        {
+            var config = new FakeShareSuiteConfig((Money, false), (White, false));
+            Assert.Equal("Nothing is shared this run: everything stays with whoever picks it up.",
+                ChatLines.RunStart(shareSuiteOn: true, multiplayer: true, Sharing(config)));
+        }
+
+        [Fact]
+        public void NoRunLineWhenShareSuiteIsOffOrSomeonePlaysAlone()
+        {
+            var config = SharingEverythingCommon();
+            Assert.Null(ChatLines.RunStart(shareSuiteOn: false, multiplayer: true, Sharing(config)));
+            Assert.Null(ChatLines.RunStart(shareSuiteOn: true, multiplayer: false, Sharing(config)));
+        }
+
+        [Fact]
+        public void TheLobbyLearnsWhichTiersWontBeSharedWhenCommandIsSwitchedOn()
+        {
+            var config = SharingEverythingCommon();
+            var lobby = new LobbyAnnouncer();
+            Assert.Null(lobby.Update(isHost: true, commandOn: false, new Dictionary<SettingKey, bool>()));
+            Assert.Equal("Artifact of Command is on: white, green and boss items won't be shared this run.",
+                lobby.Update(isHost: true, commandOn: true, Plan(config, true, true, OwnEssencesCommandChoices())));
+        }
+
+        [Fact]
+        public void TheLobbyLineNamesTiersThatWillBeSharedAndOnesThatWont()
+        {
+            var changes = new Dictionary<SettingKey, bool> { [Red] = true, [White] = false, [Equipment] = false, [SacrificeFix] = false };
+            Assert.Equal("Artifact of Command is on: red items will be shared this run, white items and equipment won't.",
+                new LobbyAnnouncer().Update(isHost: true, commandOn: true, changes));
+        }
+
+        [Fact]
+        public void TheLobbyIsToldWhenCommandIsSwitchedOffAgain()
+        {
+            var config = SharingEverythingCommon();
+            var lobby = new LobbyAnnouncer();
+            lobby.Update(isHost: true, commandOn: true, Plan(config, true, true, OwnEssencesCommandChoices()));
+            Assert.Equal("Artifact of Command is off: this run shares what ShareSuite's settings say.",
+                lobby.Update(isHost: true, commandOn: false, new Dictionary<SettingKey, bool>()));
+        }
+
+        [Fact]
+        public void OtherLobbyRuleChangesPostNothingNew()
+        {
+            var config = SharingEverythingCommon();
+            var lobby = new LobbyAnnouncer();
+            lobby.Update(isHost: true, commandOn: true, Plan(config, true, true, OwnEssencesCommandChoices()));
+            Assert.Null(lobby.Update(isHost: true, commandOn: true, Plan(config, true, true, OwnEssencesCommandChoices())));
+        }
+
+        [Fact]
+        public void NoLobbyLineWhenCommandChangesNoSharingOrForAPlayerWhoIsNotHosting()
+        {
+            var config = SharingEverythingCommon();
+            Assert.Null(new LobbyAnnouncer().Update(isHost: true, commandOn: true, new Dictionary<SettingKey, bool> { [SacrificeFix] = false }));
+            Assert.Null(new LobbyAnnouncer().Update(isHost: false, commandOn: true, Plan(config, true, true, OwnEssencesCommandChoices())));
+            var lobby = new LobbyAnnouncer();
+            lobby.Update(isHost: true, commandOn: true, new Dictionary<SettingKey, bool>());
+            Assert.Null(lobby.Update(isHost: true, commandOn: false, new Dictionary<SettingKey, bool>()));
+        }
+
+        [Fact]
+        public void TheNextLobbyAnnouncesAgainAfterARun()
+        {
+            var config = SharingEverythingCommon();
+            var lobby = new LobbyAnnouncer();
+            lobby.Update(isHost: true, commandOn: true, Plan(config, true, true, OwnEssencesCommandChoices()));
+            lobby.Reset();
+            Assert.NotNull(lobby.Update(isHost: true, commandOn: true, Plan(config, true, true, OwnEssencesCommandChoices())));
+        }
+    }
+}

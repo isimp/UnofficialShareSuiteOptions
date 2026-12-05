@@ -1,0 +1,49 @@
+<Project>
+
+  <!-- Where the references come from. Two ways, because a machine with the game on it and a build
+       server have nothing in common:
+
+       Local:  a Risk of Rain 2 install and a BepInEx profile with Risk of Options installed, and
+               the build deploys into the profile when it finishes. Override either if yours differ.
+                 dotnet build -p:Ror2Dir=... -p:ProfileDir=...
+
+       Anywhere else: one flat folder of DLLs, and setting it touches nothing local, deploy
+       included.
+                 dotnet build -p:LibsDir=lib -->
+  <PropertyGroup>
+    <Ror2Dir Condition="'$(Ror2Dir)' == '' And '$(ROR2_DIR)' != ''">$(ROR2_DIR)</Ror2Dir>
+    <Ror2Dir Condition="'$(Ror2Dir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Risk of Rain 2</Ror2Dir>
+    <ProfileDir Condition="'$(ProfileDir)' == ''">$(AppData)\com.kesomannen.gale\riskofrain2\profiles\Default</ProfileDir>
+    <BepInExDir>$(ProfileDir)\BepInEx</BepInExDir>
+    <DeployDir>$(BepInExDir)\plugins\isimp-ShareSuiteSettings</DeployDir>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(LibsDir)' == ''">
+    <ManagedDir>$(Ror2Dir)\Risk of Rain 2_Data\Managed</ManagedDir>
+    <CoreDir>$(BepInExDir)\core</CoreDir>
+    <OptionsDir>$(BepInExDir)\plugins\Rune580-Risk_Of_Options\RiskOfOptions</OptionsDir>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(LibsDir)' != ''">
+    <ManagedDir>$(LibsDir)</ManagedDir>
+    <CoreDir>$(LibsDir)</CoreDir>
+    <OptionsDir>$(LibsDir)</OptionsDir>
+  </PropertyGroup>
+
+  <!-- Forward slashes on purpose: Windows accepts them, and CI may build this on Linux. -->
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(CoreDir)/BepInEx.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="RoR2"><HintPath>$(ManagedDir)/RoR2.dll</HintPath><Private>false</Private></Reference>
+    <!-- NetworkServer.active: only the host's copy changes a run. -->
+    <Reference Include="com.unity.multiplayer-hlapi.Runtime"><HintPath>$(ManagedDir)/com.unity.multiplayer-hlapi.Runtime.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="UnityEngine"><HintPath>$(ManagedDir)/UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <!-- ShareSuite's store icon becomes the settings page icon. -->
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(ManagedDir)/UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="RiskOfOptions"><HintPath>$(OptionsDir)/RiskOfOptions.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+</Project>

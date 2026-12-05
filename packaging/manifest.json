@@ -1,0 +1,7 @@
+{
+  "name": "ShareSuiteSettings",
+  "version_number": "0.1.0",
+  "website_url": "https://github.com/isimp/ShareSuiteSettings",
+  "description": "ShareSuite's settings in the game's settings menu, a separate choice per item tier for runs with Artifact of Command, and a chat line telling every player what a run shares.",
+  "dependencies": []
+}

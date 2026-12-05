@@ -1,0 +1,350 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using IOPath = System.IO.Path;
+using System.Linq;
+using BepInEx;
+using BepInEx.Bootstrap;
+using BepInEx.Configuration;
+using RiskOfOptions;
+using RiskOfOptions.OptionConfigs;
+using RiskOfOptions.Options;
+using RoR2;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace ShareSuiteSettings
+{
+    /// <summary>
+    /// Puts ShareSuite's settings into the in-game settings menu, adds a choice per item tier for runs
+    /// with Artifact of Command, and tells every player in chat what a run shares. Everything goes
+    /// through ShareSuite's own config entries, by name; none of ShareSuite's code is touched.
+    /// </summary>
+    [BepInPlugin(Guid, Name, Version)]
+    [BepInDependency(ShareSuiteGuid)]
+    [BepInDependency(RiskOfOptions.PluginInfo.PLUGIN_GUID)]
+    public sealed class Plugin : BaseUnityPlugin
+    {
+        public const string Guid = "isimp.ShareSuiteSettings";
+        public const string Name = "ShareSuiteSettings";
+        public const string Version = "0.1.0";
+
+        private const string ShareSuiteGuid = "com.funkfrog_sipondo.sharesuite";
+        private const string CommandSection = "In Command runs";
+        private const string ChatSection = "Chat";
+
+        private ConfigFile shareSuiteConfig;
+        private string shareSuiteName;
+        private readonly Dictionary<SettingKey, ConfigEntry<CommandChoice>> commandChoices = new Dictionary<SettingKey, ConfigEntry<CommandChoice>>();
+        private ConfigEntry<bool> lobbyLine, runLine;
+
+        private readonly RunOverride run = new RunOverride();
+        private readonly LobbyAnnouncer lobby = new LobbyAnnouncer();
+        private ConfigStore store;
+        private bool runLinePending;
+
+        private void Awake()
+        {
+            if (!Chainloader.PluginInfos.TryGetValue(ShareSuiteGuid, out var shareSuite) || shareSuite.Instance == null)
+            {
+                Logger.LogError("ShareSuite isn't loaded; nothing to show or change.");
+                return;
+            }
+            shareSuiteConfig = shareSuite.Instance.Config;
+            shareSuiteName = shareSuite.Metadata.Name;
+            store = new ConfigStore(shareSuiteConfig);
+
+            BindOwnSettings();
+            try
+            {
+                BuildPage(shareSuite);
+            }
+            catch (Exception e)
+            {
+                // The page is a convenience; the Command choices and chat lines work without it.
+                Logger.LogError("Couldn't build ShareSuite's settings page: " + e);
+            }
+
+            shareSuiteConfig.SettingChanged += OnShareSuiteSettingChanged;
+            Run.onRunStartGlobal += OnRunStart;
+            Run.onRunDestroyGlobal += OnRunEnd;
+            Stage.onStageStartGlobal += OnStageStart;
+            PreGameController.onPreGameControllerSetRuleBookGlobal += OnLobbyRulesChanged;
+        }
+
+        private void OnDestroy()
+        {
+            run.End();
+            if (shareSuiteConfig != null) shareSuiteConfig.SettingChanged -= OnShareSuiteSettingChanged;
+            Run.onRunStartGlobal -= OnRunStart;
+            Run.onRunDestroyGlobal -= OnRunEnd;
+            Stage.onStageStartGlobal -= OnStageStart;
+            PreGameController.onPreGameControllerSetRuleBookGlobal -= OnLobbyRulesChanged;
+        }
+
+        // ---- Settings ----
+
+        private void BindOwnSettings()
+        {
+            foreach (var entry in ShareSuiteEntries())
+            {
+                var key = KeyOf(entry);
+                if (!ShareSuiteRows.HasCommandChoice(key, KindOf(entry))) continue;
+                commandChoices[key] = Config.Bind(CommandSection, ShareSuiteRows.Label(key.Key), CommandChoice.Unchanged,
+                    $"ShareSuite's {key.Key} in runs with Artifact of Command. Unchanged keeps ShareSuite's own setting; "
+                    + "On and Off set it for those runs only and are never saved into ShareSuite's file. Only the host's setting counts.");
+            }
+
+            lobbyLine = Config.Bind(ChatSection, "Lobby line", true,
+                "When Artifact of Command is switched on in the lobby, the host's game tells every player what the Command choices change.");
+            runLine = Config.Bind(ChatSection, "Run start line", true,
+                "Once a multiplayer run has started, the host's game tells every player what the run shares.");
+        }
+
+        // ShareSuite's entries in the order ShareSuite made them.
+        private List<ConfigEntryBase> ShareSuiteEntries() => shareSuiteConfig.Keys.Select(k => shareSuiteConfig[k]).ToList();
+
+        private static SettingKey KeyOf(ConfigEntryBase entry) => new SettingKey(entry.Definition.Section, entry.Definition.Key);
+
+        private static SettingKind KindOf(ConfigEntryBase entry)
+        {
+            var type = entry.SettingType;
+            if (type == typeof(bool)) return SettingKind.Toggle;
+            if (type == typeof(int)) return SettingKind.Number;
+            if (type == typeof(double) || type == typeof(float)) return SettingKind.Decimal;
+            if (type == typeof(string)) return SettingKind.Text;
+            return SettingKind.Other;
+        }
+
+        // ---- The settings page ----
+
+        private void BuildPage(BepInEx.PluginInfo shareSuite)
+        {
+            var rows = ShareSuiteEntries().Where(e => ShareSuiteRows.OnPage(KeyOf(e), KindOf(e))).ToList();
+
+            // Risk of Options lists categories in the order they first appear: sharing first, then
+            // what Command runs do to it, then ShareSuite's other sections, then the chat lines.
+            foreach (var entry in rows.Where(e => e.Definition.Section == ShareSuiteRows.SharingSection)) AddShareSuiteRow(entry);
+            foreach (var choice in commandChoices)
+            {
+                AddRow(new ChoiceOption(choice.Value, new ChoiceConfig
+                {
+                    name = ShareSuiteRows.Label(choice.Key.Key),
+                    description = choice.Value.Description.Description,
+                }));
+            }
+            foreach (var entry in rows.Where(e => e.Definition.Section != ShareSuiteRows.SharingSection)) AddShareSuiteRow(entry);
+            AddRow(new CheckBoxOption(lobbyLine));
+            AddRow(new CheckBoxOption(runLine));
+
+            ModSettingsManager.SetModDescription(
+                "Share items, money and equipment with your party. ShareSuiteSettings shows these settings here, adds a choice per item tier "
+                + "for runs with Artifact of Command, and can tell every player in chat what a run shares.",
+                ShareSuiteGuid, shareSuiteName);
+            var icon = LoadPackageIcon(shareSuite.Location);
+            if (icon != null) ModSettingsManager.SetModIcon(icon, ShareSuiteGuid, shareSuiteName);
+            Logger.LogInfo($"Settings page: {rows.Count} ShareSuite settings, {commandChoices.Count} Command choices.");
+        }
+
+        // The category stays ShareSuite's section name: OptionGenerator looks a setting up by it and
+        // adds only those it doesn't find, so the two never show a setting twice.
+        private void AddShareSuiteRow(ConfigEntryBase entry)
+        {
+            var key = KeyOf(entry);
+            string name = ShareSuiteRows.Label(key.Key);
+            string description = entry.Description?.Description ?? "";
+            switch (entry)
+            {
+                case ConfigEntry<bool> toggle:
+                    AddRow(new CheckBoxOption(toggle, new CheckBoxConfig
+                    {
+                        name = name,
+                        description = description,
+                        checkIfDisabled = () => run.Covers(key),
+                    }));
+                    break;
+                case ConfigEntry<int> number:
+                    AddRow(new IntFieldOption(number, new IntFieldConfig { name = name, description = description }));
+                    break;
+                case ConfigEntry<float> single:
+                    AddRow(new FloatFieldOption(single, new FloatFieldConfig { name = name, description = description }));
+                    break;
+                case ConfigEntry<double> wide:
+                    AddRow(new FloatFieldOption(DecimalField(wide), new FloatFieldConfig { name = name, description = description }));
+                    break;
+                case ConfigEntry<string> text:
+                    AddRow(new StringInputFieldOption(text, new InputFieldConfig
+                    {
+                        name = name,
+                        description = description,
+                        submitOn = InputFieldConfig.SubmitEnum.OnExitOrSubmit,
+                    }));
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        private void AddRow(BaseOption option) => ModSettingsManager.AddOption(option, ShareSuiteGuid, shareSuiteName);
+
+        private ConfigFile decimalFields;
+
+        /// <summary>
+        /// The settings menu has no field for a double. A float entry of the same name, kept in memory
+        /// and never saved, stands in for it and passes every change both ways.
+        /// </summary>
+        private ConfigEntry<float> DecimalField(ConfigEntry<double> setting)
+        {
+            decimalFields ??= new ConfigFile(IOPath.Combine(Paths.ConfigPath, Guid + ".decimal-fields.cfg"), false) { SaveOnConfigSet = false };
+            var field = decimalFields.Bind(setting.Definition, (float)(double)setting.DefaultValue, setting.Description);
+            field.Value = (float)setting.Value;
+            field.SettingChanged += (_, __) =>
+            {
+                if (Math.Abs(field.Value - setting.Value) > 1e-6) setting.Value = field.Value;
+            };
+            setting.SettingChanged += (_, __) => field.Value = (float)setting.Value;
+            return field;
+        }
+
+        // A Thunderstore package keeps its icon next to the folder holding the DLL.
+        private Sprite LoadPackageIcon(string dllPath)
+        {
+            try
+            {
+                var folder = IOPath.GetDirectoryName(dllPath);
+                for (int up = 0; up < 2 && folder != null; up++, folder = IOPath.GetDirectoryName(folder))
+                {
+                    var path = IOPath.Combine(folder, "icon.png");
+                    if (!File.Exists(path)) continue;
+                    var texture = new Texture2D(2, 2);
+                    if (!texture.LoadImage(File.ReadAllBytes(path))) return null;
+                    return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+                }
+            }
+            catch (Exception e)
+            {
+                Logger.LogWarning("Couldn't load ShareSuite's icon: " + e.Message);
+            }
+            return null;
+        }
+
+        // ---- Runs ----
+
+        private Dictionary<SettingKey, bool> PlanFor(bool commandOn)
+            => RunPlan.Changes(NetworkServer.active, commandOn,
+                commandChoices.ToDictionary(c => c.Key, c => c.Value.Value),
+                key => store.TryGet(key, out bool value) ? value : (bool?)null);
+
+        // Run.Start applies the lobby's rulebook (artifacts included) before onRunStartGlobal fires.
+        private void OnRunStart(Run started)
+        {
+            lobby.Reset();
+            runLinePending = false;
+            if (!NetworkServer.active) return;
+
+            bool commandOn = IsCommandEnabled();
+            var changes = PlanFor(commandOn);
+            foreach (var key in run.Start(changes, store))
+                Logger.LogWarning($"ShareSuite has no setting {key}; this run leaves it alone.");
+            if (run.Active)
+                Logger.LogInfo("Command run: " + string.Join(", ", changes.Where(c => run.Covers(c.Key)).Select(c => $"{c.Key.Key} {(c.Value ? "on" : "off")}")) + " for this run.");
+            runLinePending = runLine.Value;
+        }
+
+        private void OnRunEnd(Run ended)
+        {
+            run.End();
+            runLinePending = false;
+        }
+
+        private void OnShareSuiteSettingChanged(object sender, SettingChangedEventArgs e)
+            => run.SettingChanged(KeyOf(e.ChangedSetting));
+
+        // Read once the run has applied the lobby's rules, artifacts included.
+        private static bool IsCommandEnabled()
+        {
+            var artifacts = RunArtifactManager.instance;
+            return artifacts != null
+                   && artifacts.isActiveAndEnabled
+                   && artifacts.IsArtifactEnabled(RoR2Content.Artifacts.commandArtifactDef);
+        }
+
+        // ---- Chat ----
+
+        // Fires whenever the lobby's rules change (every vote, every artifact); only the host speaks.
+        private void OnLobbyRulesChanged(PreGameController controller, RuleBook rules)
+        {
+            if (rules == null || !NetworkServer.active) return;
+            bool commandOn = rules.GenerateArtifactMask().HasArtifact(RoR2Content.Artifacts.commandArtifactDef.artifactIndex);
+            string line = lobby.Update(true, commandOn, PlanFor(commandOn));
+            if (line != null && lobbyLine.Value) Broadcast(line);
+        }
+
+        // The run line waits for the first stage's HUD and a short pause, so it doesn't arrive during
+        // loading or the drop pod and go unseen.
+        private void OnStageStart(Stage stage)
+        {
+            if (!runLinePending) return;
+            runLinePending = false;
+            StartCoroutine(PostRunLineWhenHudIsUp());
+        }
+
+        private IEnumerator PostRunLineWhenHudIsUp()
+        {
+            const float giveUpAfter = 60f;
+            float waited = 0f;
+            while (RoR2.UI.HUD.readOnlyInstanceList.Count == 0 && waited < giveUpAfter)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                waited += 0.5f;
+            }
+            yield return new WaitForSecondsRealtime(3f);
+            if (!NetworkServer.active || Run.instance == null) yield break;
+
+            bool on = store.TryGet(ShareSuiteRows.ModEnabled, out bool enabled) && enabled;
+            bool multiplayer = PlayerCharacterMasterController.instances.Count > 1
+                               || (store.TryGet(ShareSuiteRows.OverrideMultiplayerCheck, out bool forced) && forced);
+            var sharing = ShareSuiteEntries().OfType<ConfigEntry<bool>>()
+                .Select(e => new KeyValuePair<SettingKey, bool>(KeyOf(e), e.Value));
+            string line = ChatLines.RunStart(on, multiplayer, sharing);
+            if (line != null) Broadcast(line);
+        }
+
+        // A plain chat message from the server: every player reads it, with or without this mod.
+        private static void Broadcast(string line)
+            => Chat.SendBroadcastChat(new Chat.SimpleChatMessage { baseToken = "<style=cEvent>{0}</style>", paramTokens = new[] { line } });
+
+        /// <summary>ShareSuite's on/off settings, read and written through its own config file.</summary>
+        private sealed class ConfigStore : ISettingStore
+        {
+            private readonly ConfigFile file;
+
+            public ConfigStore(ConfigFile file)
+            {
+                this.file = file;
+            }
+
+            public bool TryGet(SettingKey key, out bool value)
+            {
+                value = false;
+                if (!file.TryGetEntry(new ConfigDefinition(key.Section, key.Key), out ConfigEntry<bool> entry)) return false;
+                value = entry.Value;
+                return true;
+            }
+
+            public void Write(SettingKey key, bool value)
+            {
+                if (file.TryGetEntry(new ConfigDefinition(key.Section, key.Key), out ConfigEntry<bool> entry)) entry.Value = value;
+            }
+
+            public bool SaveOnSet
+            {
+                get => file.SaveOnConfigSet;
+                set => file.SaveOnConfigSet = value;
+            }
+
+            public void Save() => file.Save();
+        }
+    }
+}
