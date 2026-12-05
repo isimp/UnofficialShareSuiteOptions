@@ -20,11 +20,15 @@ The rows are Risk of Options options registered under ShareSuite's GUID and name
 
 Risk of Options has no field for a `double`. Each of ShareSuite's `double` entries gets a `float` stand-in of the same name in a `ConfigFile` that never saves (`SaveOnConfigSet` off, never written), and every change passes both ways. The page icon is the `icon.png` of ShareSuite's package folder, when present.
 
+If ShareSuite itself declares a dependency on Risk of Options (`ShareSuiteRows.ShareSuiteHasOwnPage`, checked against the `BepInDependency` list of ShareSuite's plugin info), it is taken to build its own page. Then none of ShareSuite's rows, its description or icon are registered; the *In Command runs* and *Chat* rows go under this mod's own GUID and name instead, so the two pages never fight over the same entries.
+
 ## A Command run
 
 On the host (`NetworkServer.active`), `Run.onRunStartGlobal` checks Artifact of Command with `RunArtifactManager.IsArtifactEnabled(RoR2Content.Artifacts.commandArtifactDef)`. `RunPlan.Changes` turns every choice set to *On* or *Off* that differs from ShareSuite's current value into a change. `RunOverride.Start` then turns ShareSuite's `SaveOnConfigSet` off, notes each entry's value and writes the run's value.
 
-While the run lasts, nothing of it reaches ShareSuite's file. When any of ShareSuite's entries changes (the page, its `ss_` console commands), `RunOverride.SettingChanged` writes ShareSuite's own values back in memory, saves the file and puts the run's values back, so the file only ever holds ShareSuite's own settings. A changed entry set to something else than the run's value is dropped from the run and keeps the new value. The page greys out exactly the entries the run holds (`checkIfDisabled`).
+While the run lasts, nothing of it reaches ShareSuite's file. When any of ShareSuite's entries changes (the page, its `ss_` console commands), `RunOverride.SettingChanged` writes ShareSuite's own values back in memory, saves the file and puts the run's values back, so the file only ever holds ShareSuite's own settings. A changed entry set to something else than the run's value is dropped from the run and keeps the new value.
+
+ShareSuite's `ss_` commands set an entry's `Value` and nothing else; without an argument they print the value, which during a Command run is the run's. `ConfigEntry.Value` raises no event when the new value equals the current one, so a command that sets a held entry to the run's own value is indistinguishable from no command: it holds for the run, and the entry's own value returns at the end. The requirement tests use a fake config file that behaves like BepInEx here, and cover commands outside a run, commands on other entries and on held entries during one, and this case. The page greys out exactly the entries the run holds (`checkIfDisabled`).
 
 `Run.onRunDestroyGlobal`, and the plugin's `OnDestroy` when the game closes, call `RunOverride.End`: every held entry gets its own value back, `SaveOnConfigSet` returns to what it was, and the file is saved if it was saving before. If the game stops without either, the file still holds ShareSuite's own settings.
 
@@ -36,6 +40,8 @@ Both lines are `Chat.SimpleChatMessage`s sent with `Chat.SendBroadcastChat` by t
 
 ## Building
 
-`GameReferences.props` finds the game (`Ror2Dir`, `ROR2_DIR` or the default Steam path) and a BepInEx profile with Risk of Options (`ProfileDir`, default Gale profile *Default*), and the build deploys into that profile. `dotnet build -c Release -p:LibsDir=lib` builds against the committed reference stubs instead and deploys nothing; CI does that. `tools/strip-references.ps1` writes the stubs: metadata only, every method body replaced. `lib/RiskOfOptions.dll` is a stub of Risk of Options, which is LGPL-3.0; its license is next to it as `lib/RiskOfOptions.LICENSE.txt`, and its source is at https://github.com/Rune580/RiskOfOptions.
+`GameReferences.props` finds the game (`Ror2Dir`, `ROR2_DIR` or the default Steam path) and a BepInEx profile (`ProfileDir`, default Gale profile *Default*), and the build deploys into that profile. `dotnet build -c Release -p:LibsDir=lib` builds against the committed reference stubs instead and deploys nothing; CI does that. `tools/strip-references.ps1` writes the stubs: metadata only, every method body replaced.
+
+Risk of Options is compiled against the package its author publishes on NuGet (`Rune580.Mods.RiskOfRain2.RiskOfOptions`, version in `RiskOfOptionsVersion`), fetched with `PackageDownload` so that its own dependencies stay out of the build and nothing of it is shipped. Keep that version in step with the dependency in the release workflow.
 
 `dotnet test tests/ShareSuiteSettings.Tests` runs the requirement tests of `src/SharingRules.cs`, which needs no game assemblies.

@@ -19,12 +19,22 @@ namespace ShareSuiteSettings.Tests
         private static readonly SettingKey SacrificeFix = new SettingKey("Balance", "SacrificeFixEnabled");
         private static readonly SettingKey ModEnabled = new SettingKey("Settings", "ModEnabled");
 
-        /// <summary>Stands in for ShareSuite's config file: what is in memory, and what is on disk.</summary>
+        /// <summary>
+        /// Stands in for ShareSuite's config file: what is in memory, and what is on disk. Setting a value
+        /// follows BepInEx's ConfigEntry: the value it already has changes nothing and tells nobody;
+        /// any other value is stored, saved if the file saves on every change, and then announced.
+        /// ShareSuite's console commands (ss_WhiteItemsShared and the rest) and the settings page both
+        /// set values this way.
+        /// </summary>
         private sealed class FakeShareSuiteConfig : ISettingStore
         {
             public readonly Dictionary<SettingKey, bool> Values = new Dictionary<SettingKey, bool>();
             public readonly Dictionary<SettingKey, bool> OnDisk = new Dictionary<SettingKey, bool>();
             public bool SaveOnSet { get; set; } = true;
+            public event System.Action<SettingKey> Changed;
+
+            /// <summary>What ShareSuite's console command for this setting does with a value.</summary>
+            public void Command(SettingKey key, bool value) => Write(key, value);
 
             public FakeShareSuiteConfig(params (SettingKey key, bool value)[] values)
             {
@@ -36,8 +46,10 @@ namespace ShareSuiteSettings.Tests
 
             public void Write(SettingKey key, bool value)
             {
+                if (Values.TryGetValue(key, out bool old) && old == value) return;
                 Values[key] = value;
                 if (SaveOnSet) Save();
+                Changed?.Invoke(key);
             }
 
             public void Save()
@@ -59,6 +71,14 @@ namespace ShareSuiteSettings.Tests
             [Equipment] = CommandChoice.Unchanged,
             [SacrificeFix] = CommandChoice.Off,
         };
+
+        /// <summary>A run override listening to the config file, as the plugin wires it.</summary>
+        private static RunOverride Watching(FakeShareSuiteConfig config)
+        {
+            var run = new RunOverride();
+            config.Changed += run.SettingChanged;
+            return run;
+        }
 
         private static Dictionary<SettingKey, bool> Plan(FakeShareSuiteConfig config, bool isHost, bool commandOn,
             Dictionary<SettingKey, CommandChoice> choices)
@@ -118,7 +138,7 @@ namespace ShareSuiteSettings.Tests
         public void HostStartingACommandRunStopsSharingTheTiersSetToOff()
         {
             var config = SharingEverythingCommon();
-            var run = new RunOverride();
+            var run = Watching(config);
             run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
             Assert.False(config.Values[White]);
             Assert.False(config.Values[Green]);
@@ -130,7 +150,7 @@ namespace ShareSuiteSettings.Tests
         public void TiersLeftUnchangedKeepShareSuitesOwnSetting()
         {
             var config = SharingEverythingCommon();
-            new RunOverride().Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            Watching(config).Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
             Assert.True(config.Values[Money]);
             Assert.False(config.Values[Red]);
             Assert.False(config.Values[Equipment]);
@@ -162,7 +182,7 @@ namespace ShareSuiteSettings.Tests
         public void ACommandRunsSharingIsNeverSavedToShareSuitesFile()
         {
             var config = SharingEverythingCommon();
-            new RunOverride().Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            Watching(config).Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
             Assert.True(config.OnDisk[White]);
             Assert.True(config.OnDisk[SacrificeFix]);
         }
@@ -171,7 +191,7 @@ namespace ShareSuiteSettings.Tests
         public void WhenTheRunEndsShareSuitesOwnSettingsAreBackAndSavingWorksAgain()
         {
             var config = SharingEverythingCommon();
-            var run = new RunOverride();
+            var run = Watching(config);
             run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
             run.End();
             Assert.True(config.Values[White] && config.Values[Green] && config.Values[Boss] && config.Values[SacrificeFix]);
@@ -183,11 +203,10 @@ namespace ShareSuiteSettings.Tests
         public void EditingAnotherSettingDuringTheRunSavesItWithoutTheCommandValues()
         {
             var config = SharingEverythingCommon();
-            var run = new RunOverride();
+            var run = Watching(config);
             run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
 
-            config.Write(Money, false);
-            run.SettingChanged(Money);
+            config.Command(Money, false);
 
             Assert.False(config.OnDisk[Money]);
             Assert.True(config.OnDisk[White]);
@@ -198,16 +217,14 @@ namespace ShareSuiteSettings.Tests
         public void ChangingAChangedTierDuringTheRunKeepsTheNewValueForTheRestOfTheRunAndAfter()
         {
             var config = SharingEverythingCommon();
-            var run = new RunOverride();
+            var run = Watching(config);
             run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
 
-            config.Write(White, true);          // e.g. "ss_WhiteItemsShared true" in the console
-            run.SettingChanged(White);
+            config.Command(White, true);
             Assert.True(config.Values[White]);
             Assert.False(run.Covers(White));
 
-            config.Write(Green, false);         // the same value the run already set: nothing to keep
-            run.SettingChanged(Green);
+            config.Command(Green, false);
             Assert.True(run.Covers(Green));
             run.End();
 
@@ -221,7 +238,7 @@ namespace ShareSuiteSettings.Tests
         public void ThePageGreysOutExactlyTheRowsTheRunChanged()
         {
             var config = SharingEverythingCommon();
-            var run = new RunOverride();
+            var run = Watching(config);
             run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
             Assert.True(run.Covers(White));
             Assert.False(run.Covers(Red));
@@ -235,7 +252,7 @@ namespace ShareSuiteSettings.Tests
             var config = new FakeShareSuiteConfig((White, true), (Green, true));
             var gone = new SettingKey("Settings", "BossItemsShared");
             var changes = new Dictionary<SettingKey, bool> { [White] = false, [gone] = false };
-            var missing = new RunOverride().Start(changes, config);
+            var missing = Watching(config).Start(changes, config);
             Assert.Equal(new[] { gone }, missing);
             Assert.False(config.Values[White]);
             Assert.False(config.Values.ContainsKey(gone));
@@ -245,7 +262,7 @@ namespace ShareSuiteSettings.Tests
         public void ASecondRunStartWithoutAnEndFirstPutsTheSettingsBack()
         {
             var config = SharingEverythingCommon();
-            var run = new RunOverride();
+            var run = Watching(config);
             run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
             run.Start(Plan(config, isHost: true, commandOn: false, OwnEssencesCommandChoices()), config);
             Assert.True(config.Values[White]);
@@ -257,10 +274,64 @@ namespace ShareSuiteSettings.Tests
         {
             var config = SharingEverythingCommon();
             config.SaveOnSet = false;
-            var run = new RunOverride();
+            var run = Watching(config);
             run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
             run.End();
             Assert.False(config.SaveOnSet);
+        }
+
+        [Fact]
+        public void AShareSuiteCommandOutsideACommandRunWorksAndIsSavedAsWithoutThisMod()
+        {
+            var config = SharingEverythingCommon();
+            Watching(config);
+            config.Command(White, false);
+            Assert.False(config.Values[White]);
+            Assert.False(config.OnDisk[White]);
+        }
+
+        [Fact]
+        public void AShareSuiteCommandForAnotherSettingDuringACommandRunTakesEffectAndIsSaved()
+        {
+            var config = SharingEverythingCommon();
+            var run = Watching(config);
+            run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            config.Command(Red, true);
+            Assert.True(config.Values[Red]);
+            Assert.True(config.OnDisk[Red]);
+            run.End();
+            Assert.True(config.Values[Red]);
+        }
+
+        [Fact]
+        public void AShareSuiteCommandAskingForAValueDuringACommandRunReadsWhatTheRunUses()
+        {
+            var config = SharingEverythingCommon();
+            Watching(config).Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            Assert.True(config.TryGet(White, out bool white));
+            Assert.False(white);
+        }
+
+        [Fact]
+        public void AShareSuiteCommandRepeatingTheRunsOwnValueHoldsForTheRunOnly()
+        {
+            // BepInEx tells nobody when a setting gets the value it already has, so this command
+            // can't be told apart from no command: after the run ShareSuite's own setting is back.
+            var config = SharingEverythingCommon();
+            var run = Watching(config);
+            run.Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            config.Command(White, false);
+            run.End();
+            Assert.True(config.Values[White]);
+            Assert.True(config.OnDisk[White]);
+        }
+
+        [Fact]
+        public void ShareSuitesOwnSettingsPageTakesOverItsRowsWhenShareSuiteHasOne()
+        {
+            Assert.True(ShareSuiteRows.ShareSuiteHasOwnPage(new[] { "com.bepis.r2api", "com.rune580.riskofoptions" }));
+            Assert.False(ShareSuiteRows.ShareSuiteHasOwnPage(new[] { "com.bepis.r2api", "com.bepis.r2api.commandhelper" }));
+            Assert.False(ShareSuiteRows.ShareSuiteHasOwnPage(null));
         }
 
         // ---- Chat lines ----
@@ -280,7 +351,7 @@ namespace ShareSuiteSettings.Tests
         public void ACommandRunsLineShowsTheCommandSharing()
         {
             var config = SharingEverythingCommon();
-            new RunOverride().Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
+            Watching(config).Start(Plan(config, isHost: true, commandOn: true, OwnEssencesCommandChoices()), config);
             Assert.Equal("Shared this run: money. Everything else stays with whoever picks it up.",
                 ChatLines.RunStart(shareSuiteOn: true, multiplayer: true, Sharing(config)));
         }

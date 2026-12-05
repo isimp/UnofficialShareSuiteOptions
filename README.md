@@ -2,6 +2,8 @@
 
 ShareSuite's settings in the game's settings menu, a separate choice per item tier for runs with *Artifact of Command*, and a chat line telling every player what a run shares.
 
+This is an unofficial add-on to ShareSuite, not made by ShareSuite's authors. Please report problems with it on this mod's GitHub page (link at the bottom), not to ShareSuite.
+
 ## AI notice
 
 Most of ShareSuiteSettings was written by Claude Code (Anthropic), which did the heavy lifting on implementation and design. Heads-up so you can judge for yourself.
@@ -10,11 +12,13 @@ Most of ShareSuiteSettings was written by Claude Code (Anthropic), which did the
 
 Open *Settings*, then *Mod Options*, and pick *ShareSuite*. Every ShareSuite setting a player would change is there with ShareSuite's own description, and a change applies right away, also in the middle of a run. ShareSuite's debug switches are left out.
 
+Should a ShareSuite version bring a settings page of its own, ShareSuite's settings stay on that page, and the Command choices and chat switches get a page of their own named *ShareSuiteSettings*.
+
 ## Command runs
 
 The page's *In Command runs* section has a choice for every item tier, for equipment and for the Sacrifice drop fix. *Unchanged* keeps ShareSuite's setting, while *On* and *Off* set it for runs with *Artifact of Command* only. That suits players who use a mod giving each of them their own essences, where shared picks would hand out each item twice, and players who want a Command pick to stay with whoever makes it.
 
-The change holds for that one run and is never saved into ShareSuite's file, so it is gone when the run ends, even if the game closes mid-run. While it holds, the changed rows are greyed out on the page. A change made through ShareSuite's console commands during the run is kept.
+The change holds for that one run and is never saved into ShareSuite's file, so it is gone when the run ends, even if the game closes mid-run. While it holds, the changed rows are greyed out on the page. ShareSuite's console commands keep working as usual. One made during the run is kept, except one that sets a changed row to the value the run already gave it: that one counts for this run only.
 
 ## Chat
 

@@ -42,17 +42,16 @@ foreach ($path in @($managed, $core, $cecil)) {
     if (-not (Test-Path $path)) { throw "Not found: $path" }
 }
 
-# Every assembly listed in GameReferences.props, plus the game assemblies the compiler needs
+# Every assembly GameReferences.props takes from the game or the profile (Risk of Options
+# comes from NuGet and is not stripped here), plus the game assemblies the compiler needs
 # to read the signatures ShareSuiteSettings uses. Keep the lists in step.
-$options = Join-Path $BepInExDir "plugins\Rune580-Risk_Of_Options\RiskOfOptions"
 $sources = @(
     (Join-Path $core "BepInEx.dll"),
     (Join-Path $managed "RoR2.dll"),
     (Join-Path $managed "com.unity.multiplayer-hlapi.Runtime.dll"),
     (Join-Path $managed "UnityEngine.dll"),
     (Join-Path $managed "UnityEngine.CoreModule.dll"),
-    (Join-Path $managed "UnityEngine.ImageConversionModule.dll"),
-    (Join-Path $options "RiskOfOptions.dll")
+    (Join-Path $managed "UnityEngine.ImageConversionModule.dll")
 )
 
 Add-Type -Path $cecil
@@ -60,7 +59,6 @@ Add-Type -Path $cecil
 $resolver = New-Object Mono.Cecil.DefaultAssemblyResolver
 $resolver.AddSearchDirectory($managed)
 $resolver.AddSearchDirectory($core)
-$resolver.AddSearchDirectory($options)
 
 $parameters = New-Object Mono.Cecil.ReaderParameters
 $parameters.AssemblyResolver = $resolver

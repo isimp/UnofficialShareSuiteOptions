@@ -94,6 +94,19 @@ namespace ShareSuiteSettings
         // Lowers the Sacrifice drop chance by the player count, which a per-player loot mod may already do.
         public static readonly SettingKey SacrificeFix = new SettingKey("Balance", "SacrificeFixEnabled");
 
+        /// <summary>Risk of Options' plugin id.</summary>
+        public const string RiskOfOptionsGuid = "com.rune580.riskofoptions";
+
+        /// <summary>
+        /// Whether ShareSuite builds a settings page of its own. A mod adding Risk of Options settings
+        /// has to declare Risk of Options as a dependency, so that declaration is the sign; ShareSuite's
+        /// rows are then its own, and only the Command and chat rows remain to show.
+        /// </summary>
+        /// <param name="shareSuiteDependencies">The plugin ids ShareSuite declares as dependencies.</param>
+        public static bool ShareSuiteHasOwnPage(IEnumerable<string> shareSuiteDependencies)
+            => shareSuiteDependencies != null
+               && shareSuiteDependencies.Any(d => string.Equals(d, RiskOfOptionsGuid, StringComparison.Ordinal));
+
         public static bool OnPage(SettingKey key, SettingKind kind)
             => kind != SettingKind.Other && !string.Equals(key.Section, DebugSection, StringComparison.Ordinal);
 

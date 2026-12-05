@@ -119,24 +119,35 @@ namespace ShareSuiteSettings
 
         // ---- The settings page ----
 
+        // The page the rows go on: ShareSuite's, or this mod's own when ShareSuite builds one itself.
+        private string pageGuid, pageName;
+
         private void BuildPage(BepInEx.PluginInfo shareSuite)
         {
+            if (ShareSuiteRows.ShareSuiteHasOwnPage(shareSuite.Dependencies.Select(d => d.DependencyGUID)))
+            {
+                pageGuid = Guid;
+                pageName = Name;
+                AddCommandRows();
+                AddChatRows();
+                ModSettingsManager.SetModDescription(
+                    "A choice per item tier for runs with Artifact of Command, and chat lines telling every player what a run shares. "
+                    + "ShareSuite's own settings are on ShareSuite's page.",
+                    Guid, Name);
+                Logger.LogInfo($"Settings page: ShareSuite has its own; {commandChoices.Count} Command choices on this mod's page.");
+                return;
+            }
+
+            pageGuid = ShareSuiteGuid;
+            pageName = shareSuiteName;
             var rows = ShareSuiteEntries().Where(e => ShareSuiteRows.OnPage(KeyOf(e), KindOf(e))).ToList();
 
             // Risk of Options lists categories in the order they first appear: sharing first, then
             // what Command runs do to it, then ShareSuite's other sections, then the chat lines.
             foreach (var entry in rows.Where(e => e.Definition.Section == ShareSuiteRows.SharingSection)) AddShareSuiteRow(entry);
-            foreach (var choice in commandChoices)
-            {
-                AddRow(new ChoiceOption(choice.Value, new ChoiceConfig
-                {
-                    name = ShareSuiteRows.Label(choice.Key.Key),
-                    description = choice.Value.Description.Description,
-                }));
-            }
+            AddCommandRows();
             foreach (var entry in rows.Where(e => e.Definition.Section != ShareSuiteRows.SharingSection)) AddShareSuiteRow(entry);
-            AddRow(new CheckBoxOption(lobbyLine));
-            AddRow(new CheckBoxOption(runLine));
+            AddChatRows();
 
             ModSettingsManager.SetModDescription(
                 "Share items, money and equipment with your party. ShareSuiteSettings shows these settings here, adds a choice per item tier "
@@ -145,6 +156,24 @@ namespace ShareSuiteSettings
             var icon = LoadPackageIcon(shareSuite.Location);
             if (icon != null) ModSettingsManager.SetModIcon(icon, ShareSuiteGuid, shareSuiteName);
             Logger.LogInfo($"Settings page: {rows.Count} ShareSuite settings, {commandChoices.Count} Command choices.");
+        }
+
+        private void AddCommandRows()
+        {
+            foreach (var choice in commandChoices)
+            {
+                AddRow(new ChoiceOption(choice.Value, new ChoiceConfig
+                {
+                    name = ShareSuiteRows.Label(choice.Key.Key),
+                    description = choice.Value.Description.Description,
+                }));
+            }
+        }
+
+        private void AddChatRows()
+        {
+            AddRow(new CheckBoxOption(lobbyLine));
+            AddRow(new CheckBoxOption(runLine));
         }
 
         // The category stays ShareSuite's section name: OptionGenerator looks a setting up by it and
@@ -186,7 +215,7 @@ namespace ShareSuiteSettings
             }
         }
 
-        private void AddRow(BaseOption option) => ModSettingsManager.AddOption(option, ShareSuiteGuid, shareSuiteName);
+        private void AddRow(BaseOption option) => ModSettingsManager.AddOption(option, pageGuid, pageName);
 
         private ConfigFile decimalFields;
 
