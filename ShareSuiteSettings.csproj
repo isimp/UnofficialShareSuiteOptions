@@ -14,6 +14,9 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <DebugType>portable</DebugType>
+    <!-- The DLL names its .pdb and stack traces name source files; both use this folder in place
+         of the path the repo was built in, so a DLL built anywhere carries no machine's paths. -->
+    <PathMap>$(MSBuildProjectDirectory)=/_/ShareSuiteSettings</PathMap>
     <Nullable>disable</Nullable>
   </PropertyGroup>
 
