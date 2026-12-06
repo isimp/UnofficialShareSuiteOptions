@@ -42,4 +42,4 @@ ShareSuite is made by FunkFrog and Sipondo; its source is at https://github.com/
 
 ## More
 
-Technical notes and build instructions are on GitHub at https://github.com/isimp/ShareSuiteOptions
+Technical notes and build instructions are on GitHub at https://github.com/isimp/UnofficialShareSuiteOptions
