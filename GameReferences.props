@@ -17,7 +17,7 @@
     <Ror2Dir Condition="'$(Ror2Dir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Risk of Rain 2</Ror2Dir>
     <ProfileDir Condition="'$(ProfileDir)' == ''">$(AppData)\com.kesomannen.gale\riskofrain2\profiles\Default</ProfileDir>
     <BepInExDir>$(ProfileDir)\BepInEx</BepInExDir>
-    <DeployDir>$(BepInExDir)\plugins\isimp-ShareSuiteSettings</DeployDir>
+    <DeployDir>$(BepInExDir)\plugins\isimp-Unofficial_ShareSuite_Settings</DeployDir>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(LibsDir)' == ''">

@@ -42,11 +42,11 @@ The two stores have different category lists. Hexium takes category names, Thund
 
 ## Install location and compatibility
 
-For runs, only the host needs ShareSuiteSettings, because ShareSuite shares on the host. Its chat lines are the game's own broadcast chat messages, it adds no network messages and no content, and it does not depend on R2API, so it never enters a lobby's list of required mods. Anyone can use the settings page in their own game. This is worth stating on the mod pages.
+For runs, only the host needs Unofficial ShareSuite Settings, because ShareSuite shares on the host. Its chat lines are the game's own broadcast chat messages, it adds no network messages and no content, and it does not depend on R2API, so it never enters a lobby's list of required mods. Anyone can use the settings page in their own game. This is worth stating on the mod pages.
 
 ## Checking before a release
 
-Launch the game once with the new build and check the log for `Settings page:` with the counts of ShareSuite settings and Command choices, and for no error naming ShareSuiteSettings. Open *Settings*, *Mod Options*, *ShareSuite* and check the rows. Then host a lobby with a second player, switch Artifact of Command on and off and read the lobby line, start the run and read the run line, and check the log for the `Command run:` line naming the settings changed for the run.
+Launch the game once with the new build and check the log for `Settings page:` with the counts of ShareSuite settings and Command choices, and for no error naming Unofficial ShareSuite Settings. Open *Settings*, *Mod Options*, *ShareSuite* and check the rows. Then host a lobby with a second player, switch Artifact of Command on and off and read the lobby line, start the run and read the run line, and check the log for the `Command run:` line naming the settings changed for the run.
 
 ## How the publish works
 

@@ -1,4 +1,4 @@
-# ShareSuiteSettings
+# Unofficial ShareSuite Settings
 
 ShareSuite's settings in the game's settings menu, choices for runs with *Artifact of Command* (all of ShareSuite, or one item tier at a time), and a chat line telling every player what a run shares.
 
@@ -6,13 +6,13 @@ This is an unofficial add-on to ShareSuite, not made by ShareSuite's authors. Pl
 
 ## AI notice
 
-Most of ShareSuiteSettings was written by Claude Code (Anthropic), which did the heavy lifting on implementation and design. Heads-up so you can judge for yourself.
+Most of Unofficial ShareSuite Settings was written by Claude Code (Anthropic), which did the heavy lifting on implementation and design. Heads-up so you can judge for yourself.
 
 ## Settings menu
 
 Open *Settings*, then *Mod Options*, and pick *ShareSuite*. Every ShareSuite setting a player would change is there with ShareSuite's own description, and a change applies right away, also in the middle of a run. ShareSuite's debug switches are left out.
 
-Should a ShareSuite version bring a settings page of its own, ShareSuite's settings stay on that page, and the Command choices and chat switches get a page of their own named *ShareSuiteSettings*.
+Should a ShareSuite version bring a settings page of its own, ShareSuite's settings stay on that page, and the Command choices and chat switches get a page of their own named *Unofficial ShareSuite Settings*.
 
 ## Command runs
 

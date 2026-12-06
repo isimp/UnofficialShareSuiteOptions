@@ -2,7 +2,7 @@
 
 ## Reaching ShareSuite
 
-ShareSuiteSettings never touches ShareSuite's code. It takes ShareSuite's `ConfigFile` from its plugin instance (GUID `com.funkfrog_sipondo.sharesuite`) and reads and writes its entries by section and key, the names every user's `com.funkfrog_sipondo.sharesuite.cfg` holds. ShareSuite reads each of these entries through `.Value` at the moment it needs it (a pickup, a money gain, a drop chance), and rebuilds its blacklists on `SettingChanged`, so a change takes effect at once.
+Unofficial ShareSuite Settings never touches ShareSuite's code. It takes ShareSuite's `ConfigFile` from its plugin instance (GUID `com.funkfrog_sipondo.sharesuite`) and reads and writes its entries by section and key, the names every user's `com.funkfrog_sipondo.sharesuite.cfg` holds. ShareSuite reads each of these entries through `.Value` at the moment it needs it (a pickup, a money gain, a drop chance), and rebuilds its blacklists on `SettingChanged`, so a change takes effect at once.
 
 Which entries appear where follows from their names alone, in `src/SharingRules.cs` (`ShareSuiteRows`):
 

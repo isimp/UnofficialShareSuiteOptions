@@ -28,7 +28,7 @@ namespace ShareSuiteSettings
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "isimp.ShareSuiteSettings";
-        public const string Name = "ShareSuiteSettings";
+        public const string Name = "Unofficial ShareSuite Settings";
         public const string Version = "0.1.0";
 
         private const string ShareSuiteGuid = "com.funkfrog_sipondo.sharesuite";
@@ -155,7 +155,7 @@ namespace ShareSuiteSettings
             AddChatRows();
 
             ModSettingsManager.SetModDescription(
-                "Share items, money and equipment with your party. ShareSuiteSettings shows these settings here, adds a choice per item tier "
+                "Share items, money and equipment with your party. Unofficial ShareSuite Settings shows these settings here, adds a choice per item tier "
                 + "and one for all of ShareSuite for runs with Artifact of Command, and can tell every player in chat what a run shares.",
                 ShareSuiteGuid, shareSuiteName);
             var icon = LoadPackageIcon(shareSuite.Location);
