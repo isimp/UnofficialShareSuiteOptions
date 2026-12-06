@@ -2,7 +2,7 @@
 
 ShareSuite's settings in the game's settings menu, choices for runs with *Artifact of Command* (all of ShareSuite, or one item tier at a time), and a chat line telling every player what a run shares.
 
-This is an unofficial add-on to ShareSuite, not made by ShareSuite's authors. Please report problems with it on this mod's GitHub page (link at the bottom), not to ShareSuite.
+This is an unofficial add-on to [ShareSuite](https://thunderstore.io/package/FunkFrog-and-Sipondo/ShareSuite/) by FunkFrog and Sipondo, which does all the sharing; this mod only changes ShareSuite's settings. It is not made by ShareSuite's authors, so please report problems with it on this mod's GitHub page (link at the bottom), not to ShareSuite.
 
 ## AI notice
 
@@ -13,6 +13,10 @@ Most of Unofficial ShareSuite Settings was written by Claude Code (Anthropic), w
 Open *Settings*, then *Mod Options*, and pick *ShareSuite*. Every ShareSuite setting a player would change is there with ShareSuite's own description, and a change applies right away, also in the middle of a run. ShareSuite's debug switches are left out.
 
 Should a ShareSuite version bring a settings page of its own, ShareSuite's settings stay on that page, and the Command choices and chat switches get a page of their own named *Unofficial ShareSuite Settings*.
+
+## Lobby panel
+
+With [InLobbyConfig](https://thunderstore.io/package/KingEnderBrine/InLobbyConfig/) installed, the same rows are also in the lobby's config panel under *ShareSuite*, in the same order as on the settings page. Should a ShareSuite version list itself there, its own entry stays, and the Command choices and chat switches get an entry of their own named *Unofficial ShareSuite Settings*. InLobbyConfig is optional; without it nothing changes.
 
 ## Command runs
 
@@ -31,6 +35,10 @@ ShareSuite shares on the host, so the Command choices and chat lines come from t
 ## Settings
 
 The Command choices and chat switches are in `BepInEx/config/isimp.ShareSuiteSettings.cfg`. ShareSuite's own settings stay in ShareSuite's file.
+
+## Credits
+
+ShareSuite is made by FunkFrog and Sipondo; its source is at https://github.com/FunkFrog/ShareSuite. This mod contains none of ShareSuite's code or artwork, and its icon is drawn new in ShareSuite's colours. The lobby panel is InLobbyConfig's, by KingEnderBrine.
 
 ## More
 

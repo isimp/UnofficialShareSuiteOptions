@@ -107,6 +107,41 @@ namespace ShareSuiteSettings
             => shareSuiteDependencies != null
                && shareSuiteDependencies.Any(d => string.Equals(d, RiskOfOptionsGuid, StringComparison.Ordinal));
 
+        /// <summary>InLobbyConfig's plugin id.</summary>
+        public const string InLobbyConfigGuid = "com.KingEnderBrine.InLobbyConfig";
+
+        /// <summary>
+        /// Whether ShareSuite puts its settings into InLobbyConfig's lobby panel itself: it declares
+        /// InLobbyConfig as a dependency, or InLobbyConfig already lists an entry under ShareSuite's
+        /// name once every mod has loaded. Only the Command and chat rows then remain to list.
+        /// </summary>
+        /// <param name="shareSuiteDependencies">The plugin ids ShareSuite declares as dependencies.</param>
+        /// <param name="panelNames">The names InLobbyConfig lists so far.</param>
+        /// <param name="shareSuiteName">ShareSuite's plugin name.</param>
+        public static bool ShareSuiteHasOwnLobbyPanel(IEnumerable<string> shareSuiteDependencies, IEnumerable<string> panelNames, string shareSuiteName)
+            => (shareSuiteDependencies != null
+                && shareSuiteDependencies.Any(d => string.Equals(d, InLobbyConfigGuid, StringComparison.Ordinal)))
+               || (panelNames != null && !string.IsNullOrEmpty(shareSuiteName)
+                   && panelNames.Any(n => string.Equals(n, shareSuiteName, StringComparison.OrdinalIgnoreCase)));
+
+        /// <summary>
+        /// The sections in the settings page's order: what is shared, then what Command runs do to
+        /// it, then ShareSuite's other sections as they first appear, then the chat lines.
+        /// </summary>
+        /// <param name="shareSuiteSections">The section of every ShareSuite row listed, in ShareSuite's order.</param>
+        /// <param name="commandSection">This mod's section of Command choices.</param>
+        /// <param name="chatSection">This mod's section of chat switches.</param>
+        public static IReadOnlyList<string> SectionOrder(IEnumerable<string> shareSuiteSections, string commandSection, string chatSection)
+        {
+            var seen = (shareSuiteSections ?? Enumerable.Empty<string>()).Distinct(StringComparer.Ordinal).ToList();
+            var order = new List<string>();
+            if (seen.Contains(SharingSection, StringComparer.Ordinal)) order.Add(SharingSection);
+            order.Add(commandSection);
+            order.AddRange(seen.Where(s => !string.Equals(s, SharingSection, StringComparison.Ordinal)));
+            order.Add(chatSection);
+            return order;
+        }
+
         public static bool OnPage(SettingKey key, SettingKind kind)
             => kind != SettingKind.Other && !string.Equals(key.Section, DebugSection, StringComparison.Ordinal);
 

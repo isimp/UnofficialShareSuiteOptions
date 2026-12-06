@@ -22,6 +22,14 @@ Risk of Options has no field for a `double`. Each of ShareSuite's `double` entri
 
 If ShareSuite itself declares a dependency on Risk of Options (`ShareSuiteRows.ShareSuiteHasOwnPage`, checked against the `BepInDependency` list of ShareSuite's plugin info), it is taken to build its own page. Then none of ShareSuite's rows, its description or icon are registered; the *In Command runs* and *Chat* rows go under this mod's own GUID and name instead, so the two pages never fight over the same entries.
 
+## The lobby panel
+
+When InLobbyConfig (`com.KingEnderBrine.InLobbyConfig`, a soft dependency) is loaded, `RoR2Application.onLoad` lists the same rows in its lobby panel (`src/LobbyPanel.cs`). InLobbyConfig publishes no license, so no copy of it is compiled against: it is reached by reflection through its public API only, `ModConfigEntry` (`DisplayName`, `SectionFields`), `ModConfigCatalog.Add` and `ReadonlyList`, and the constructors of `BooleanConfigField`, `IntConfigField`, `FloatConfigField`, `StringConfigField` and `EnumConfigField` that take a name and a tooltip text. The fields are built with those constructors rather than with `ConfigFieldUtilities.CreateFromBepInExConfigFile`, which names each row by its raw key and lists every entry, `[Debug]` included. Each field reads and sets the entry's `Value`, as the settings page does. The Command choices are enum entries and show as dropdowns; the `double` entries use the page's `float` stand-ins (one per entry, shared by both). Should InLobbyConfig's API change, the panel is left out with a warning in the log; the page and the runs are unaffected. The names follow InLobbyConfig 1.7.2's source.
+
+The sections follow the page's order (`ShareSuiteRows.SectionOrder`). ShareSuite is taken to list itself (`ShareSuiteRows.ShareSuiteHasOwnLobbyPanel`) when it declares InLobbyConfig as a dependency, or when InLobbyConfig already lists an entry under ShareSuite's plugin name at `onLoad`, after every plugin's `Awake` and `Start`. Then only the *In Command runs* and *Chat* rows are listed, under this mod's name. A ShareSuite listing itself later than `onLoad` without declaring the dependency would show up twice.
+
+The panel exists in the lobby only, so it never meets a Command run's values. InLobbyConfig shows every player their own settings; only the host's count for a run.
+
 ## A Command run
 
 On the host (`NetworkServer.active`), `Run.onRunStartGlobal` checks Artifact of Command with `RunArtifactManager.IsArtifactEnabled(RoR2Content.Artifacts.commandArtifactDef)`. `RunPlan.Changes` turns every choice set to *On* or *Off* that differs from ShareSuite's current value into a change. `RunOverride.Start` then turns ShareSuite's `SaveOnConfigSet` off, notes each entry's value and writes the run's value.

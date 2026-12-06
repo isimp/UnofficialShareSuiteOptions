@@ -25,6 +25,7 @@ namespace ShareSuiteSettings
     [BepInPlugin(Guid, Name, Version)]
     [BepInDependency(ShareSuiteGuid)]
     [BepInDependency(RiskOfOptions.PluginInfo.PLUGIN_GUID)]
+    [BepInDependency(ShareSuiteRows.InLobbyConfigGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "isimp.ShareSuiteSettings";
@@ -37,6 +38,7 @@ namespace ShareSuiteSettings
 
         private ConfigFile shareSuiteConfig;
         private string shareSuiteName;
+        private BepInEx.PluginInfo shareSuiteInfo;
         private readonly Dictionary<SettingKey, ConfigEntry<CommandChoice>> commandChoices = new Dictionary<SettingKey, ConfigEntry<CommandChoice>>();
         private ConfigEntry<bool> lobbyLine, runLine;
 
@@ -53,6 +55,7 @@ namespace ShareSuiteSettings
                 Logger.LogError("ShareSuite isn't loaded; nothing to show or change.");
                 return;
             }
+            shareSuiteInfo = shareSuite;
             shareSuiteConfig = shareSuite.Instance.Config;
             shareSuiteName = shareSuite.Metadata.Name;
             store = new ConfigStore(shareSuiteConfig);
@@ -73,6 +76,7 @@ namespace ShareSuiteSettings
             Run.onRunDestroyGlobal += OnRunEnd;
             Stage.onStageStartGlobal += OnStageStart;
             PreGameController.onPreGameControllerSetRuleBookGlobal += OnLobbyRulesChanged;
+            RoR2Application.onLoad += AddLobbyPanel;
         }
 
         private void OnDestroy()
@@ -83,6 +87,7 @@ namespace ShareSuiteSettings
             Run.onRunDestroyGlobal -= OnRunEnd;
             Stage.onStageStartGlobal -= OnStageStart;
             PreGameController.onPreGameControllerSetRuleBookGlobal -= OnLobbyRulesChanged;
+            RoR2Application.onLoad -= AddLobbyPanel;
         }
 
         // ---- Settings ----
@@ -223,15 +228,19 @@ namespace ShareSuiteSettings
         private void AddRow(BaseOption option) => ModSettingsManager.AddOption(option, pageGuid, pageName);
 
         private ConfigFile decimalFields;
+        private readonly Dictionary<ConfigDefinition, ConfigEntry<float>> decimalStandIns = new Dictionary<ConfigDefinition, ConfigEntry<float>>();
 
         /// <summary>
-        /// The settings menu has no field for a double. A float entry of the same name, kept in memory
-        /// and never saved, stands in for it and passes every change both ways.
+        /// Neither the settings menu nor InLobbyConfig has a field for a double. A float entry of the
+        /// same name, kept in memory and never saved, stands in for it and passes every change both
+        /// ways. Both share the one stand-in.
         /// </summary>
         private ConfigEntry<float> DecimalField(ConfigEntry<double> setting)
         {
+            if (decimalStandIns.TryGetValue(setting.Definition, out var known)) return known;
             decimalFields ??= new ConfigFile(IOPath.Combine(Paths.ConfigPath, Guid + ".decimal-fields.cfg"), false) { SaveOnConfigSet = false };
             var field = decimalFields.Bind(setting.Definition, (float)(double)setting.DefaultValue, setting.Description);
+            decimalStandIns[setting.Definition] = field;
             field.Value = (float)setting.Value;
             field.SettingChanged += (_, __) =>
             {
@@ -239,6 +248,49 @@ namespace ShareSuiteSettings
             };
             setting.SettingChanged += (_, __) => field.Value = (float)setting.Value;
             return field;
+        }
+
+        // ---- InLobbyConfig's lobby panel ----
+
+        // Once every mod has loaded, so a ShareSuite listing itself is already in InLobbyConfig's list.
+        private void AddLobbyPanel()
+        {
+            try
+            {
+                var panel = LobbyPanel.Find();
+                if (panel == null) return;
+
+                bool own = ShareSuiteRows.ShareSuiteHasOwnLobbyPanel(
+                    shareSuiteInfo.Dependencies.Select(d => d.DependencyGUID), panel.ListedNames(), shareSuiteName);
+                var rows = own ? new List<ConfigEntryBase>()
+                               : ShareSuiteEntries().Where(e => ShareSuiteRows.OnPage(KeyOf(e), KindOf(e))).ToList();
+                var sections = ShareSuiteRows.SectionOrder(rows.Select(e => e.Definition.Section), CommandSection, ChatSection)
+                    .Select(section => new KeyValuePair<string, List<LobbyRow>>(section, LobbyRows(section, rows)))
+                    .ToList();
+
+                foreach (var row in panel.Add(own ? Name : shareSuiteName, sections))
+                    Logger.LogWarning($"Lobby panel: no field for {row.Entry.Definition}; left out.");
+                Logger.LogInfo(own
+                    ? $"Lobby panel: ShareSuite has its own; {commandChoices.Count} Command choices under {Name}."
+                    : $"Lobby panel: {rows.Count} ShareSuite settings, {commandChoices.Count} Command choices.");
+            }
+            catch (Exception e)
+            {
+                // The lobby panel is a convenience beside the settings page.
+                Logger.LogWarning("Couldn't add the lobby panel to InLobbyConfig: " + e);
+            }
+        }
+
+        private List<LobbyRow> LobbyRows(string section, List<ConfigEntryBase> shareSuiteRows)
+        {
+            if (section == CommandSection)
+                return commandChoices.Select(c => new LobbyRow(c.Value, ShareSuiteRows.CommandLabel(c.Key), c.Value.Description.Description)).ToList();
+            if (section == ChatSection)
+                return new[] { lobbyLine, runLine }.Select(e => new LobbyRow(e, e.Definition.Key, e.Description.Description)).ToList();
+            return shareSuiteRows.Where(e => e.Definition.Section == section)
+                .Select(e => new LobbyRow(e is ConfigEntry<double> wide ? DecimalField(wide) : e,
+                                          ShareSuiteRows.Label(e.Definition.Key), e.Description?.Description ?? ""))
+                .ToList();
         }
 
         // A Thunderstore package keeps its icon next to the folder holding the DLL.

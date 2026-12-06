@@ -341,6 +341,25 @@ namespace ShareSuiteSettings.Tests
             Assert.False(ShareSuiteRows.ShareSuiteHasOwnPage(null));
         }
 
+        [Fact]
+        public void ShareSuitesOwnLobbyPanelTakesOverItsRowsWhenShareSuiteHasOne()
+        {
+            // Declared as a dependency, or already listed by InLobbyConfig under ShareSuite's name.
+            Assert.True(ShareSuiteRows.ShareSuiteHasOwnLobbyPanel(new[] { "com.bepis.r2api", "com.KingEnderBrine.InLobbyConfig" }, new string[0], "ShareSuite"));
+            Assert.True(ShareSuiteRows.ShareSuiteHasOwnLobbyPanel(new[] { "com.bepis.r2api" }, new[] { "Some other mod", "ShareSuite" }, "ShareSuite"));
+            Assert.False(ShareSuiteRows.ShareSuiteHasOwnLobbyPanel(new[] { "com.bepis.r2api" }, new[] { "Unofficial ShareSuite Settings" }, "ShareSuite"));
+            Assert.False(ShareSuiteRows.ShareSuiteHasOwnLobbyPanel(null, null, "ShareSuite"));
+        }
+
+        [Fact]
+        public void TheLobbyPanelKeepsTheSettingsPagesSectionOrder()
+        {
+            Assert.Equal(new[] { "Settings", "In Command runs", "Balance", "Chat" },
+                ShareSuiteRows.SectionOrder(new[] { "Settings", "Balance", "Settings", "Balance" }, "In Command runs", "Chat"));
+            Assert.Equal(new[] { "In Command runs", "Chat" },
+                ShareSuiteRows.SectionOrder(new string[0], "In Command runs", "Chat"));
+        }
+
         // ---- Chat lines ----
 
         private static IEnumerable<KeyValuePair<SettingKey, bool>> Sharing(FakeShareSuiteConfig config)
