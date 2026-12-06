@@ -64,10 +64,21 @@ python3 tools/publish.py dist/ShareSuiteOptions-0.1.0.zip --check-only   # valid
 
 ## After a game update
 
-Regenerate the reference stubs, then rebuild and commit `lib/`:
+Regenerate the reference stubs and commit `lib/`:
 
 ```powershell
-pwsh tools/strip-references.ps1 -Ror2Dir "D:\SteamLibrary\steamapps\common\Risk of Rain 2"
+powershell -File tools/strip-references.ps1 -Ror2Dir "D:\SteamLibrary\steamapps\common\Risk of Rain 2" -BepInExDir "$env:APPDATA\com.kesomannen.gale\riskofrain2\profiles\<profile>\BepInEx"
 ```
 
-The script reads the installed game and the BepInEx of a Gale profile, replaces every method body with `throw null` and writes the result to `lib/`. The stubs can be compiled against but not run. If you add a reference to `GameReferences.props`, add it to the list in the script as well.
+The script reads the installed game and the BepInEx of a Gale profile and writes stubs of the assemblies `GameReferences.props` takes from them to `lib/` (Risk of Options comes from NuGet). A stub can be compiled against but not run: every method body is `throw null`, resources and static data are gone, and every type and member the plugin does not use is left out. What the plugin uses is read from the compiled plugin, so the script builds it twice, once against stubs of everything and once against the cut-down ones. The two builds, made without a `.pdb` because that lists the identity of every reference and so differs between the two, have to be byte for byte the same; when they are not, or the second does not build, `lib/` stays as it was.
+
+Besides what the compiled code names, the cut-down stubs keep what the compiler needs next to it: the base types and interfaces of every kept type, all overloads of a called method, the property or event of a called accessor, constants, struct fields, enum values, every member of a game class the plugin derives from or a game interface it implements that it could override or must implement, and the game types in the signatures of the other libraries the project references, Risk of Options among them. The remarks in `tools/StubPruner/Pruner.cs` list the rules, and `dotnet test tests/StubPruner.Tests` checks each of them.
+
+Two kinds of change in the plugin call for running the script again before a push, because CI and the release build only see `lib/`:
+
+- A new call into the game. The build fails on a type or member `lib/` lacks, with the compiler's message.
+- A new call with a better candidate in a game class the stubs do not hold, such as an extension method, an operator or a conversion. That is not an error: the build picks the next best candidate the stubs do hold. The script settles it, because its first build is against stubs of everything.
+
+A dependency only the plugin's source has leaves no trace in its compiled code, such as a constant of a game class nothing else in the plugin names. The second build then fails with the compiler's message; the type goes into `tools/stub-keep.txt` and the script runs again.
+
+If you add a reference to `GameReferences.props`, add it to the list in the script as well.

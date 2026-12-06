@@ -50,8 +50,8 @@ Both lines are `Chat.SimpleChatMessage`s sent with `Chat.SendBroadcastChat` by t
 
 ## Building
 
-`GameReferences.props` finds the game (`Ror2Dir`, `ROR2_DIR` or the default Steam path) and a BepInEx profile (`ProfileDir`, default Gale profile *Default*), and the build deploys into that profile. `dotnet build -c Release -p:LibsDir=lib` builds against the committed reference stubs instead and deploys nothing; CI does that. `tools/strip-references.ps1` writes the stubs: metadata only, every method body replaced.
+`GameReferences.props` finds the game (`Ror2Dir`, `ROR2_DIR` or the default Steam path) and a BepInEx profile (`ProfileDir`, default Gale profile *Default*), and the build deploys into that profile. `dotnet build -c Release -p:LibsDir=lib` builds against the committed reference stubs instead and deploys nothing; CI does that. `tools/strip-references.ps1` writes the stubs: metadata only, every method body replaced, and only the part of the game the plugin uses (`docs/releasing.md` says how).
 
 Risk of Options is compiled against the package its author publishes on NuGet (`Rune580.Mods.RiskOfRain2.RiskOfOptions`, version in `RiskOfOptionsVersion`), fetched with `PackageDownload` so that its own dependencies stay out of the build and nothing of it is shipped. Keep that version in step with the dependency in the release workflow.
 
-`dotnet test tests/ShareSuiteOptions.Tests` runs the requirement tests of `src/SharingRules.cs`, which needs no game assemblies.
+`dotnet test tests/ShareSuiteOptions.Tests` runs the requirement tests of `src/SharingRules.cs`, which needs no game assemblies. `dotnet test tests/StubPruner.Tests` tests the tool that writes the stubs on small game libraries and plugins built with Roslyn; it needs no game either.

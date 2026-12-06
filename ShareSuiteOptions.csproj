@@ -23,9 +23,9 @@
   <Import Project="BuildChecks.props" />
   <Import Project="GameReferences.props" />
 
-  <!-- The unit tests are a project of their own. -->
+  <!-- The unit tests and the tool that writes the reference stubs are projects of their own. -->
   <ItemGroup>
-    <Compile Remove="tests/**" />
+    <Compile Remove="tests/**;tools/**" />
   </ItemGroup>
 
   <Target Name="DeployToProfile" AfterTargets="Build"

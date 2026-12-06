@@ -17,14 +17,19 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      # lib/ holds metadata-only copies of the game and BepInEx assemblies, so a build server needs
-      # no Risk of Rain 2 install; Risk of Options comes from NuGet. See tools/strip-references.ps1.
+      # lib/ holds metadata-only copies of what the project uses of the game and BepInEx assemblies,
+      # so a build server needs no Risk of Rain 2 install; Risk of Options comes from NuGet. A call
+      # into the game that lib/ lacks fails here; tools/strip-references.ps1 writes lib/ again.
       - name: Build
         run: dotnet build -c Release -p:LibsDir=lib --nologo
 
       # The unit tests build the pick rules on their own, with no game and no BepInEx.dll.
       - name: Test
         run: dotnet test tests/ShareSuiteOptions.Tests --nologo
+
+      # What the reference stubs keep of a game assembly, tested on small libraries built on the spot.
+      - name: Test the stub writer
+        run: dotnet test tests/StubPruner.Tests --nologo
 
       - uses: actions/upload-artifact@v4
         with:

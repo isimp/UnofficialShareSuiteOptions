@@ -1,0 +1,11 @@
+# Game types and members that stay in the reference stubs although ShareSuiteOptions's compiled code
+# never names them. tools/strip-references.ps1 reads this file.
+#
+# The stubs keep what the compiled plugin refers to. A dependency only the source has leaves no
+# trace there: a constant of a game class that nothing else in the plugin names is inlined by the
+# compiler, so the class would be left out and the build against the stubs would fail. The compiler's
+# message names the type; add it here and run the script again.
+#
+#   Namespace.Type            keeps the type with all its members
+#   Namespace.Type::Name      keeps the type and the members called Name
+#   Outer/Inner               a nested type
