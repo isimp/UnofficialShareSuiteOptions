@@ -6,7 +6,7 @@ using System.Reflection;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 
-namespace ShareSuiteSettings
+namespace ShareSuiteOptions
 {
     /// <summary>One row of the lobby panel: a setting, the name shown for it and its tooltip.</summary>
     internal readonly struct LobbyRow

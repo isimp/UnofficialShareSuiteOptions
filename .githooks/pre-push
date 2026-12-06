@@ -7,7 +7,7 @@
 
 root="$(git rev-parse --show-toplevel)"
 
-if ! dotnet test "$root/tests/ShareSuiteSettings.Tests" --nologo --verbosity quiet; then
+if ! dotnet test "$root/tests/ShareSuiteOptions.Tests" --nologo --verbosity quiet; then
     echo "pre-push: the unit tests failed, so nothing was pushed" >&2
     exit 1
 fi

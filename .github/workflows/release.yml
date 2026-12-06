@@ -55,7 +55,7 @@ jobs:
           set -euo pipefail
           want="$WANT"
 
-          csproj=$(grep -oPm1 '(?<=<Version>)[^<]+' ShareSuiteSettings.csproj)
+          csproj=$(grep -oPm1 '(?<=<Version>)[^<]+' ShareSuiteOptions.csproj)
           plugin=$(grep -oPm1 'public const string Version = "\K[^"]+' src/Plugin.cs)
           manifest=$(grep -oPm1 '"version_number"\s*:\s*"\K[^"]+' packaging/manifest.json)
 
@@ -65,7 +65,7 @@ jobs:
           echo "manifest.json: $manifest"
 
           if [ "$csproj" != "$want" ] || [ "$plugin" != "$want" ] || [ "$manifest" != "$want" ]; then
-            echo "::error::Version mismatch. Set $want in ShareSuiteSettings.csproj (<Version>), src/Plugin.cs (the Version const) and packaging/manifest.json (version_number), then run this again."
+            echo "::error::Version mismatch. Set $want in ShareSuiteOptions.csproj (<Version>), src/Plugin.cs (the Version const) and packaging/manifest.json (version_number), then run this again."
             exit 1
           fi
 
@@ -105,17 +105,17 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          name="ShareSuiteSettings-$VERSION"
+          name="ShareSuiteOptions-$VERSION"
 
           mkdir -p dist/package
-          cp bin/Release/ShareSuiteSettings.dll dist/package/
+          cp bin/Release/ShareSuiteOptions.dll dist/package/
           cp packaging/icon.png dist/package/
           cp README.md CHANGELOG.md LICENSE dist/package/
           jq --argjson deps "$THUNDERSTORE_DEPENDENCIES" '.dependencies = $deps + .dependencies' \
             packaging/manifest.json > dist/package/manifest.json
 
           (cd dist/package && zip -qr "../$name.zip" .)
-          cp bin/Release/ShareSuiteSettings.dll dist/
+          cp bin/Release/ShareSuiteOptions.dll dist/
 
           echo "--- package contents ---"
           unzip -l "dist/$name.zip"
@@ -124,27 +124,27 @@ jobs:
       # name and description rules) is checked before anything is published.
       - name: Check the package
         env:
-          PACKAGE: dist/ShareSuiteSettings-${{ inputs.version }}.zip
+          PACKAGE: dist/ShareSuiteOptions-${{ inputs.version }}.zip
         run: python3 tools/publish.py "$PACKAGE" --check-only
 
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.version }}
-          name: Unofficial ShareSuite Settings ${{ inputs.version }}
+          name: Unofficial ShareSuite Options ${{ inputs.version }}
           draft: ${{ inputs.draft }}
           generate_release_notes: true
           body: |
             ${{ inputs.notes }}
 
-            Install: drop `ShareSuiteSettings.dll` into `BepInEx/plugins`, or install the zip with a mod manager.
+            Install: drop `ShareSuiteOptions.dll` into `BepInEx/plugins`, or install the zip with a mod manager.
 
             Requires BepInEx 5, ShareSuite and Risk of Options; InLobbyConfig is optional. Only the host needs it for runs; others in the lobby do not.
 
             An unofficial add-on to ShareSuite by FunkFrog and Sipondo: ShareSuite's settings in the game's settings menu, choices for runs with Artifact of Command (all of ShareSuite, or one item tier at a time), and a chat line telling every player what a run shares.
           files: |
-            dist/ShareSuiteSettings-${{ inputs.version }}.zip
-            dist/ShareSuiteSettings.dll
+            dist/ShareSuiteOptions-${{ inputs.version }}.zip
+            dist/ShareSuiteOptions.dll
 
       # If publishing fails, fix the cause and run the workflow again: the release step above
       # updates the existing release rather than making a second one, and Thunderstore refuses a
@@ -153,7 +153,7 @@ jobs:
         if: inputs.thunderstore
         env:
           THUNDERSTORE_TOKEN: ${{ secrets.THUNDERSTORE_TOKEN }}
-          PACKAGE: dist/ShareSuiteSettings-${{ inputs.version }}.zip
+          PACKAGE: dist/ShareSuiteOptions-${{ inputs.version }}.zip
           TEAM: ${{ inputs.team }}
           CATEGORIES: ${{ inputs.thunderstore_categories }}
         run: python3 tools/publish.py "$PACKAGE" --store thunderstore --team "$TEAM" --categories "$CATEGORIES"

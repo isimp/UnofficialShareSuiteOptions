@@ -4,13 +4,13 @@
        which get a Command choice, what a Command run changes, that the change is never saved and is
        undone when the run ends, and the chat lines. They compile src/SharingRules.cs alone and need
        no game assemblies and no BepInEx.dll.
-       Run with: dotnet test tests/ShareSuiteSettings.Tests
-       Not referenced by ShareSuiteSettings.csproj, so the plugin build never builds it. -->
+       Run with: dotnet test tests/ShareSuiteOptions.Tests
+       Not referenced by ShareSuiteOptions.csproj, so the plugin build never builds it. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <RootNamespace>ShareSuiteSettings.Tests</RootNamespace>
+    <RootNamespace>ShareSuiteOptions.Tests</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
   </PropertyGroup>

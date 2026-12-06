@@ -1,6 +1,6 @@
 is_global = true
 
-# The .NET code analysis rules ShareSuiteSettings turns off, each for what it misreads here. Every other
+# The .NET code analysis rules ShareSuiteOptions turns off, each for what it misreads here. Every other
 # rule runs and fails the build (BuildChecks.props).
 
 # Unity's objects compare equal to null once destroyed, which flow analysis does not know: a
@@ -10,12 +10,12 @@ dotnet_diagnostic.CA1508.severity = none
 # Unity calls its messages (Awake, Update, OnDestroy) on the instance, by name; they cannot be static.
 dotnet_diagnostic.CA1822.severity = none
 
-# A BepInEx plugin's id is a dotted name ("isimp.ShareSuiteSettings"), not a GUID, whatever its parameter
+# A BepInEx plugin's id is a dotted name ("isimp.ShareSuiteOptions"), not a GUID, whatever its parameter
 # is called, and BepInEx names it GUID.
 dotnet_diagnostic.CA2243.severity = none
 dotnet_diagnostic.CA1720.severity = none
 
-# A settings page or icon ShareSuiteSettings cannot build is told in the log, whatever the exception:
+# A settings page or icon ShareSuiteOptions cannot build is told in the log, whatever the exception:
 # the Command choices and chat lines work without it, and the game's settings menu must keep working.
 dotnet_diagnostic.CA1031.severity = none
 

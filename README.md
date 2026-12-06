@@ -1,4 +1,4 @@
-# Unofficial ShareSuite Settings
+# Unofficial ShareSuite Options
 
 ShareSuite's settings in the game's settings menu, choices for runs with *Artifact of Command* (all of ShareSuite, or one item tier at a time), and a chat line telling every player what a run shares.
 
@@ -6,17 +6,17 @@ This is an unofficial add-on to [ShareSuite](https://thunderstore.io/package/Fun
 
 ## AI notice
 
-Most of Unofficial ShareSuite Settings was written by Claude Code (Anthropic), which did the heavy lifting on implementation and design. Heads-up so you can judge for yourself.
+Most of Unofficial ShareSuite Options was written by Claude Code (Anthropic), which did the heavy lifting on implementation and design. Heads-up so you can judge for yourself.
 
 ## Settings menu
 
 Open *Settings*, then *Mod Options*, and pick *ShareSuite*. Every ShareSuite setting a player would change is there with ShareSuite's own description, and a change applies right away, also in the middle of a run. ShareSuite's debug switches are left out.
 
-Should a ShareSuite version bring a settings page of its own, ShareSuite's settings stay on that page, and the Command choices and chat switches get a page of their own named *Unofficial ShareSuite Settings*.
+Should a ShareSuite version bring a settings page of its own, ShareSuite's settings stay on that page, and the Command choices and chat switches get a page of their own named *Unofficial ShareSuite Options*.
 
 ## Lobby panel
 
-With [InLobbyConfig](https://thunderstore.io/package/KingEnderBrine/InLobbyConfig/) installed, the same rows are also in the lobby's config panel under *ShareSuite*, in the same order as on the settings page. Should a ShareSuite version list itself there, its own entry stays, and the Command choices and chat switches get an entry of their own named *Unofficial ShareSuite Settings*. InLobbyConfig is optional; without it nothing changes.
+With [InLobbyConfig](https://thunderstore.io/package/KingEnderBrine/InLobbyConfig/) installed, the same rows are also in the lobby's config panel under *ShareSuite*, in the same order as on the settings page. Should a ShareSuite version list itself there, its own entry stays, and the Command choices and chat switches get an entry of their own named *Unofficial ShareSuite Options*. InLobbyConfig is optional; without it nothing changes.
 
 ## Command runs
 
@@ -34,7 +34,7 @@ ShareSuite shares on the host, so the Command choices and chat lines come from t
 
 ## Settings
 
-The Command choices and chat switches are in `BepInEx/config/isimp.ShareSuiteSettings.cfg`. ShareSuite's own settings stay in ShareSuite's file.
+The Command choices and chat switches are in `BepInEx/config/isimp.ShareSuiteOptions.cfg`. ShareSuite's own settings stay in ShareSuite's file.
 
 ## Credits
 
@@ -42,4 +42,4 @@ ShareSuite is made by FunkFrog and Sipondo; its source is at https://github.com/
 
 ## More
 
-Technical notes and build instructions are on GitHub at https://github.com/isimp/ShareSuiteSettings
+Technical notes and build instructions are on GitHub at https://github.com/isimp/ShareSuiteOptions

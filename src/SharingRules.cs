@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace ShareSuiteSettings
+namespace ShareSuiteOptions
 {
     /// <summary>What a Command run does with one of ShareSuite's settings.</summary>
     public enum CommandChoice

@@ -2,12 +2,12 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <AssemblyName>ShareSuiteSettings</AssemblyName>
-    <RootNamespace>ShareSuiteSettings</RootNamespace>
+    <AssemblyName>ShareSuiteOptions</AssemblyName>
+    <RootNamespace>ShareSuiteOptions</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Version>0.1.0</Version>
     <Authors>isimp</Authors>
-    <Product>ShareSuiteSettings</Product>
+    <Product>ShareSuiteOptions</Product>
     <Description>ShareSuite's settings in the in-game settings menu, a choice per item tier for runs with Artifact of Command, and a chat line telling every player what a run shares.</Description>
     <Copyright>Copyright (c) 2026 isimp</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -16,7 +16,7 @@
     <DebugType>portable</DebugType>
     <!-- The DLL names its .pdb and stack traces name source files; both use this folder in place
          of the path the repo was built in, so a DLL built anywhere carries no machine's paths. -->
-    <PathMap>$(MSBuildProjectDirectory)=/_/ShareSuiteSettings</PathMap>
+    <PathMap>$(MSBuildProjectDirectory)=/_/ShareSuiteOptions</PathMap>
     <Nullable>disable</Nullable>
   </PropertyGroup>
 
@@ -32,7 +32,7 @@
           Condition="'$(LibsDir)' == '' And Exists('$(BepInExDir)\plugins')">
     <MakeDir Directories="$(DeployDir)" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployDir)" ContinueOnError="true" />
-    <Message Importance="high" Text="ShareSuiteSettings -> $(DeployDir)" />
+    <Message Importance="high" Text="ShareSuiteOptions -> $(DeployDir)" />
   </Target>
 
 </Project>

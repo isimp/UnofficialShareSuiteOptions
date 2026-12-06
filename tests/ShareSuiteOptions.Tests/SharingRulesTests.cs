@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 
-namespace ShareSuiteSettings.Tests
+namespace ShareSuiteOptions.Tests
 {
     /// <summary>
     /// What a host and the players in their lobby need from the mod, checked through the rules the
@@ -347,7 +347,7 @@ namespace ShareSuiteSettings.Tests
             // Declared as a dependency, or already listed by InLobbyConfig under ShareSuite's name.
             Assert.True(ShareSuiteRows.ShareSuiteHasOwnLobbyPanel(new[] { "com.bepis.r2api", "com.KingEnderBrine.InLobbyConfig" }, new string[0], "ShareSuite"));
             Assert.True(ShareSuiteRows.ShareSuiteHasOwnLobbyPanel(new[] { "com.bepis.r2api" }, new[] { "Some other mod", "ShareSuite" }, "ShareSuite"));
-            Assert.False(ShareSuiteRows.ShareSuiteHasOwnLobbyPanel(new[] { "com.bepis.r2api" }, new[] { "Unofficial ShareSuite Settings" }, "ShareSuite"));
+            Assert.False(ShareSuiteRows.ShareSuiteHasOwnLobbyPanel(new[] { "com.bepis.r2api" }, new[] { "Unofficial ShareSuite Options" }, "ShareSuite"));
             Assert.False(ShareSuiteRows.ShareSuiteHasOwnLobbyPanel(null, null, "ShareSuite"));
         }
 

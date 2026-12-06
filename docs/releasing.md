@@ -10,7 +10,7 @@ Thunderstore needs a token stored as the repository secret `THUNDERSTORE_TOKEN`:
 
 ## Cutting a release
 
-1. Set the new version in `ShareSuiteSettings.csproj` (`<Version>`), `src/Plugin.cs` (`public const string Version`) and `packaging/manifest.json` (`version_number`). The workflow checks that all three agree.
+1. Set the new version in `ShareSuiteOptions.csproj` (`<Version>`), `src/Plugin.cs` (`public const string Version`) and `packaging/manifest.json` (`version_number`). The workflow checks that all three agree.
 2. Add a CHANGELOG entry. It ships in the package and appears on the mod pages.
 3. Push, and wait for the Build workflow to pass.
 4. Run the Release workflow from the Actions tab. It asks for the version (without `v`), optional release notes, the draft flag, whether to publish to Thunderstore after the GitHub release, the team and the categories.
@@ -36,11 +36,11 @@ Thunderstore takes category slugs. Its rules require the `ai-generated` category
 
 ## Install location and compatibility
 
-For runs, only the host needs Unofficial ShareSuite Settings, because ShareSuite shares on the host. Its chat lines are the game's own broadcast chat messages, it adds no network messages and no content, and it does not depend on R2API, so it never enters a lobby's list of required mods. Anyone can use the settings page in their own game. This is worth stating on the mod pages.
+For runs, only the host needs Unofficial ShareSuite Options, because ShareSuite shares on the host. Its chat lines are the game's own broadcast chat messages, it adds no network messages and no content, and it does not depend on R2API, so it never enters a lobby's list of required mods. Anyone can use the settings page in their own game. This is worth stating on the mod pages.
 
 ## Checking before a release
 
-Launch the game once with the new build and check the log for `Settings page:` with the counts of ShareSuite settings and Command choices, and for no error naming Unofficial ShareSuite Settings. Open *Settings*, *Mod Options*, *ShareSuite* and check the rows; with InLobbyConfig installed, check its lobby panel the same way and the log's `Lobby panel:` line. Then host a lobby with a second player, switch Artifact of Command on and off and read the lobby line, start the run and read the run line, and check the log for the `Command run:` line naming the settings changed for the run.
+Launch the game once with the new build and check the log for `Settings page:` with the counts of ShareSuite settings and Command choices, and for no error naming Unofficial ShareSuite Options. Open *Settings*, *Mod Options*, *ShareSuite* and check the rows; with InLobbyConfig installed, check its lobby panel the same way and the log's `Lobby panel:` line. Then host a lobby with a second player, switch Artifact of Command on and off and read the lobby line, start the run and read the run line, and check the log for the `Command run:` line naming the settings changed for the run.
 
 ## How the publish works
 
@@ -58,8 +58,8 @@ For authorization the script tries `Bearer` first and falls back to `Token`, pri
 It can also be run by hand:
 
 ```bash
-THUNDERSTORE_TOKEN=... python3 tools/publish.py dist/ShareSuiteSettings-0.1.0.zip --store thunderstore --team isimp --categories "ai-generated,mods,tweaks,server-side"
-python3 tools/publish.py dist/ShareSuiteSettings-0.1.0.zip --check-only   # validate only
+THUNDERSTORE_TOKEN=... python3 tools/publish.py dist/ShareSuiteOptions-0.1.0.zip --store thunderstore --team isimp --categories "ai-generated,mods,tweaks,server-side"
+python3 tools/publish.py dist/ShareSuiteOptions-0.1.0.zip --check-only   # validate only
 ```
 
 ## After a game update

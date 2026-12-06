@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Writes metadata-only copies of the assemblies ShareSuiteSettings compiles against into lib/.
+    Writes metadata-only copies of the assemblies ShareSuiteOptions compiles against into lib/.
 
 .DESCRIPTION
     A build server has no Risk of Rain 2 install, and the game's assemblies are not ours to
@@ -44,7 +44,7 @@ foreach ($path in @($managed, $core, $cecil)) {
 
 # Every assembly GameReferences.props takes from the game or the profile (Risk of Options
 # comes from NuGet and is not stripped here), plus the game assemblies the compiler needs
-# to read the signatures ShareSuiteSettings uses. Keep the lists in step.
+# to read the signatures ShareSuiteOptions uses. Keep the lists in step.
 $sources = @(
     (Join-Path $core "BepInEx.dll"),
     (Join-Path $managed "RoR2.dll"),

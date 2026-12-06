@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- What the build itself checks. The unit tests in tests/ShareSuiteSettings.Tests check the rules.
+  <!-- What the build itself checks. The unit tests in tests/ShareSuiteOptions.Tests check the rules.
 
        Doc comments are compiled: a link to something renamed or gone, a link that could mean
        several overloads, badly formed XML, or parameter tags that miss or name no parameter

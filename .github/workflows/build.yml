@@ -24,10 +24,10 @@ jobs:
 
       # The unit tests build the pick rules on their own, with no game and no BepInEx.dll.
       - name: Test
-        run: dotnet test tests/ShareSuiteSettings.Tests --nologo
+        run: dotnet test tests/ShareSuiteOptions.Tests --nologo
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ShareSuiteSettings
-          path: bin/Release/ShareSuiteSettings.dll
+          name: ShareSuiteOptions
+          path: bin/Release/ShareSuiteOptions.dll
           if-no-files-found: error

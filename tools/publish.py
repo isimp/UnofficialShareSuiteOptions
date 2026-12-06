@@ -27,13 +27,13 @@ tries `Bearer` (what Thunderstore's own tooling uses) and falls back to `Token` 
 which one the server accepted.
 
 Usage:
-    HEXIUM_TOKEN=... python3 tools/publish.py dist/hexium/ShareSuiteSettings-0.1.0.zip --store hexium \\
+    HEXIUM_TOKEN=... python3 tools/publish.py dist/hexium/ShareSuiteOptions-0.1.0.zip --store hexium \\
         --team isimp --categories "Config,Open Source"
 
-    THUNDERSTORE_TOKEN=... python3 tools/publish.py dist/thunderstore/ShareSuiteSettings-0.1.0.zip --store thunderstore \\
+    THUNDERSTORE_TOKEN=... python3 tools/publish.py dist/thunderstore/ShareSuiteOptions-0.1.0.zip --store thunderstore \\
         --team isimp --categories "ai-generated,mods,tweaks,server-side"
 
-    python3 tools/publish.py dist/hexium/ShareSuiteSettings-0.1.0.zip --check-only
+    python3 tools/publish.py dist/hexium/ShareSuiteOptions-0.1.0.zip --check-only
 """
 
 import argparse

@@ -2,7 +2,7 @@
 
 ## Reaching ShareSuite
 
-Unofficial ShareSuite Settings never touches ShareSuite's code. It takes ShareSuite's `ConfigFile` from its plugin instance (GUID `com.funkfrog_sipondo.sharesuite`) and reads and writes its entries by section and key, the names every user's `com.funkfrog_sipondo.sharesuite.cfg` holds. ShareSuite reads each of these entries through `.Value` at the moment it needs it (a pickup, a money gain, a drop chance), and rebuilds its blacklists on `SettingChanged`, so a change takes effect at once.
+Unofficial ShareSuite Options never touches ShareSuite's code. It takes ShareSuite's `ConfigFile` from its plugin instance (GUID `com.funkfrog_sipondo.sharesuite`) and reads and writes its entries by section and key, the names every user's `com.funkfrog_sipondo.sharesuite.cfg` holds. ShareSuite reads each of these entries through `.Value` at the moment it needs it (a pickup, a money gain, a drop chance), and rebuilds its blacklists on `SettingChanged`, so a change takes effect at once.
 
 Which entries appear where follows from their names alone, in `src/SharingRules.cs` (`ShareSuiteRows`):
 
@@ -54,4 +54,4 @@ Both lines are `Chat.SimpleChatMessage`s sent with `Chat.SendBroadcastChat` by t
 
 Risk of Options is compiled against the package its author publishes on NuGet (`Rune580.Mods.RiskOfRain2.RiskOfOptions`, version in `RiskOfOptionsVersion`), fetched with `PackageDownload` so that its own dependencies stay out of the build and nothing of it is shipped. Keep that version in step with the dependency in the release workflow.
 
-`dotnet test tests/ShareSuiteSettings.Tests` runs the requirement tests of `src/SharingRules.cs`, which needs no game assemblies.
+`dotnet test tests/ShareSuiteOptions.Tests` runs the requirement tests of `src/SharingRules.cs`, which needs no game assemblies.
