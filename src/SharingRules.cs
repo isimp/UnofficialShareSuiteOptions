@@ -118,10 +118,11 @@ namespace ShareSuiteSettings
 
         /// <summary>
         /// Item tiers, equipment and the Sacrifice fix: what Command's essences hand out and how often
-        /// they drop. Money doesn't come from Command, so it keeps ShareSuite's setting.
+        /// they drop. Money doesn't come from Command, so it keeps ShareSuite's setting. ShareSuite as a
+        /// whole gets one too, for groups who want none of it in Command runs.
         /// </summary>
         public static bool HasCommandChoice(SettingKey key, SettingKind kind)
-            => kind == SettingKind.Toggle && ((IsSharing(key) && key != Money) || key == SacrificeFix);
+            => kind == SettingKind.Toggle && ((IsSharing(key) && key != Money) || key == SacrificeFix || key == ModEnabled);
 
         /// <summary>A setting's key as the page shows it: "WhiteItemsShared" reads "White items shared".</summary>
         public static string Label(string key)
@@ -138,6 +139,9 @@ namespace ShareSuiteSettings
             }
             return text.ToString();
         }
+
+        /// <summary>A Command choice's row name: the setting's, except ShareSuite's on/off switch.</summary>
+        public static string CommandLabel(SettingKey key) => key == ModEnabled ? "All of ShareSuite" : Label(key.Key);
 
         /// <summary>What a sharing setting is about, for chat: "white" for white items, "money", "equipment".</summary>
         public static string Noun(SettingKey key)
@@ -193,6 +197,19 @@ namespace ShareSuiteSettings
         // ShareSuite's own value of each changed setting, and the run's value.
         private readonly Dictionary<SettingKey, bool> own = new Dictionary<SettingKey, bool>();
         private readonly Dictionary<SettingKey, bool> forRun = new Dictionary<SettingKey, bool>();
+
+        /// <summary>The longest the run's end waits for the run's players to be gone, in seconds.</summary>
+        public const float MaxEndWait = 10f;
+
+        /// <summary>
+        /// Whether the settings can go back now that the run is over. The game fires the run's end
+        /// before it removes the run's player characters, and ShareSuite turning itself back on reads
+        /// the player count: with the players still there it would set up as a multiplayer game's
+        /// (its Gold Gat change among it), unlike after the game's own start. So the end waits until
+        /// the players are gone, or <see cref="MaxEndWait"/> has passed.
+        /// </summary>
+        public static bool CanEndNow(int playerMasters, float waitedSeconds)
+            => playerMasters == 0 || waitedSeconds >= MaxEndWait;
 
         public bool Active => store != null;
 
@@ -288,16 +305,23 @@ namespace ShareSuiteSettings
     {
         private const string Rest = "Everything else stays with whoever picks it up.";
 
+        /// <summary>The run line when a Command choice turned all of ShareSuite off.</summary>
+        public const string OffForCommandRun = "ShareSuite is off for this Command run: everything stays with whoever picks it up, money included.";
+
         /// <summary>
-        /// What the run shares, once it has started. Nothing when ShareSuite is off or someone plays
-        /// alone: ShareSuite shares nothing then.
+        /// What the run shares, once it has started. Nothing when someone plays alone, and nothing when
+        /// ShareSuite is off by its own setting: ShareSuite shares nothing then. When the Command choice
+        /// turned it off, the players are told, since their lobby otherwise shares.
         /// </summary>
-        /// <param name="shareSuiteOn">ShareSuite's ModEnabled.</param>
+        /// <param name="shareSuiteOn">ShareSuite's ModEnabled as the run uses it.</param>
         /// <param name="multiplayer">More than one player, or ShareSuite's multiplayer check overridden.</param>
         /// <param name="sharing">ShareSuite's sharing settings as the run uses them, in ShareSuite's order.</param>
-        public static string RunStart(bool shareSuiteOn, bool multiplayer, IEnumerable<KeyValuePair<SettingKey, bool>> sharing)
+        /// <param name="turnedOffForRun">Whether the run's Command choice turned ShareSuite off.</param>
+        public static string RunStart(bool shareSuiteOn, bool multiplayer, IEnumerable<KeyValuePair<SettingKey, bool>> sharing, bool turnedOffForRun = false)
         {
-            if (!shareSuiteOn || !multiplayer || sharing == null) return null;
+            if (!multiplayer) return null;
+            if (!shareSuiteOn) return turnedOffForRun ? OffForCommandRun : null;
+            if (sharing == null) return null;
             var on = sharing.Where(s => s.Value && ShareSuiteRows.IsSharing(s.Key)).Select(s => s.Key).ToList();
             var tiers = on.Where(ShareSuiteRows.IsItemTier).Select(ShareSuiteRows.Noun).ToList();
             var others = on.Where(k => !ShareSuiteRows.IsItemTier(k)).Select(ShareSuiteRows.Noun).ToList();
@@ -341,8 +365,9 @@ namespace ShareSuiteSettings
         /// <param name="isHost">Only the host's copy speaks: its settings decide the run.</param>
         /// <param name="commandOn">Whether the lobby has Artifact of Command on.</param>
         /// <param name="changes">What a run started now would change (<see cref="RunPlan.Changes"/>).</param>
+        /// <param name="shareSuiteOn">ShareSuite's own ModEnabled.</param>
         /// <returns>The line to post, or null.</returns>
-        public string Update(bool isHost, bool commandOn, IReadOnlyDictionary<SettingKey, bool> changes)
+        public string Update(bool isHost, bool commandOn, IReadOnlyDictionary<SettingKey, bool> changes, bool shareSuiteOn = true)
         {
             if (!isHost || lastCommandOn == commandOn) return null;
             lastCommandOn = commandOn;
@@ -354,16 +379,40 @@ namespace ShareSuiteSettings
                 return "Artifact of Command is off: this run shares what ShareSuite's settings say.";
             }
 
-            var sharing = (changes ?? new Dictionary<SettingKey, bool>()).Where(c => ShareSuiteRows.IsSharing(c.Key)).ToList();
-            var willShare = sharing.Where(c => c.Value).Select(c => c.Key).ToList();
-            var wont = sharing.Where(c => !c.Value).Select(c => c.Key).ToList();
-            if (willShare.Count == 0 && wont.Count == 0) return null;
-            announcedOn = true;
+            changes ??= new Dictionary<SettingKey, bool>();
+            bool switched = changes.TryGetValue(ShareSuiteRows.ModEnabled, out bool onForRun);
+            if (!(switched ? onForRun : shareSuiteOn))
+            {
+                // ShareSuite off for the run, so the tier choices change nothing. Off by its own
+                // setting is how this lobby always plays; only a Command choice turning it off is news.
+                if (!switched) return null;
+                announcedOn = true;
+                return Head + "ShareSuite is off this run, so nothing is shared, money included.";
+            }
 
-            const string head = "Artifact of Command is on: ";
-            if (wont.Count == 0) return head + ChatLines.Things(willShare) + " will be shared this run.";
-            if (willShare.Count == 0) return head + ChatLines.Things(wont) + " won't be shared this run.";
-            return head + ChatLines.Things(willShare) + " will be shared this run, " + ChatLines.Things(wont) + " won't.";
+            var sharing = changes.Where(c => ShareSuiteRows.IsSharing(c.Key)).ToList();
+            string tiers = TierChanges(sharing.Where(c => c.Value).Select(c => c.Key).ToList(),
+                                       sharing.Where(c => !c.Value).Select(c => c.Key).ToList(),
+                                       switched ? "" : " this run");
+            if (switched)
+            {
+                announcedOn = true;
+                return Head + "ShareSuite is on this run" + (tiers == null ? "." : ", and " + tiers);
+            }
+            if (tiers == null) return null;
+            announcedOn = true;
+            return Head + tiers;
+        }
+
+        private const string Head = "Artifact of Command is on: ";
+
+        // "white items won't be shared this run." The run is left out where the line has named it.
+        private static string TierChanges(List<SettingKey> willShare, List<SettingKey> wont, string when)
+        {
+            if (willShare.Count == 0 && wont.Count == 0) return null;
+            if (wont.Count == 0) return ChatLines.Things(willShare) + " will be shared" + when + ".";
+            if (willShare.Count == 0) return ChatLines.Things(wont) + " won't be shared" + when + ".";
+            return ChatLines.Things(willShare) + " will be shared" + when + ", " + ChatLines.Things(wont) + " won't.";
         }
 
         /// <summary>Called when a run starts, so the next lobby announces again.</summary>

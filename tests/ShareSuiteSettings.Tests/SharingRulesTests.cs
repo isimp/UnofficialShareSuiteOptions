@@ -87,11 +87,18 @@ namespace ShareSuiteSettings.Tests
         // ---- The settings page ----
 
         [Fact]
-        public void EveryItemTierAndEquipmentGetACommandChoiceButMoneyDoesNot()
+        public void EveryItemTierEquipmentAndShareSuiteAsAWholeGetACommandChoiceButMoneyDoesNot()
         {
-            var keys = new[] { "MoneyShared", "WhiteItemsShared", "VoidItemsShared", "RentalItemsShared", "EquipmentShared", "ModEnabled", "RichMessagesEnabled" };
+            var keys = new[] { "ModEnabled", "MoneyShared", "WhiteItemsShared", "VoidItemsShared", "RentalItemsShared", "EquipmentShared", "RichMessagesEnabled" };
             var withChoice = keys.Where(k => ShareSuiteRows.HasCommandChoice(new SettingKey("Settings", k), SettingKind.Toggle)).ToArray();
-            Assert.Equal(new[] { "WhiteItemsShared", "VoidItemsShared", "RentalItemsShared", "EquipmentShared" }, withChoice);
+            Assert.Equal(new[] { "ModEnabled", "WhiteItemsShared", "VoidItemsShared", "RentalItemsShared", "EquipmentShared" }, withChoice);
+        }
+
+        [Fact]
+        public void TheCommandChoiceForAllOfShareSuiteSaysSo()
+        {
+            Assert.Equal("All of ShareSuite", ShareSuiteRows.CommandLabel(ModEnabled));
+            Assert.Equal("White items shared", ShareSuiteRows.CommandLabel(White));
         }
 
         [Fact]
@@ -418,6 +425,73 @@ namespace ShareSuiteSettings.Tests
             var lobby = new LobbyAnnouncer();
             lobby.Update(isHost: true, commandOn: true, new Dictionary<SettingKey, bool>());
             Assert.Null(lobby.Update(isHost: true, commandOn: false, new Dictionary<SettingKey, bool>()));
+        }
+
+        // ---- All of ShareSuite off for Command runs ----
+
+        private static Dictionary<SettingKey, CommandChoice> ShareSuiteOffInCommandRuns() => new Dictionary<SettingKey, CommandChoice>
+        {
+            [ModEnabled] = CommandChoice.Off,
+            [White] = CommandChoice.Off,
+        };
+
+        [Fact]
+        public void AHostCanTurnAllOfShareSuiteOffForACommandRunAndBackAfterIt()
+        {
+            var config = SharingEverythingCommon();
+            config.Values[ModEnabled] = true;
+            var run = Watching(config);
+            run.Start(Plan(config, isHost: true, commandOn: true, ShareSuiteOffInCommandRuns()), config);
+            Assert.False(config.Values[ModEnabled]);
+            Assert.True(run.Covers(ModEnabled));
+            run.End();
+            Assert.True(config.Values[ModEnabled]);
+            Assert.True(config.OnDisk[ModEnabled]);
+        }
+
+        [Fact]
+        public void TheLobbyLearnsShareSuiteIsOffForTheCommandRunMoneyIncluded()
+        {
+            var config = SharingEverythingCommon();
+            config.Values[ModEnabled] = true;
+            Assert.Equal("Artifact of Command is on: ShareSuite is off this run, so nothing is shared, money included.",
+                new LobbyAnnouncer().Update(isHost: true, commandOn: true, Plan(config, true, true, ShareSuiteOffInCommandRuns())));
+        }
+
+        [Fact]
+        public void TheLobbyLearnsShareSuiteIsOnForTheCommandRunWhenItIsOffOtherwise()
+        {
+            var changes = new Dictionary<SettingKey, bool> { [ModEnabled] = true, [White] = false };
+            Assert.Equal("Artifact of Command is on: ShareSuite is on this run, and white items won't be shared.",
+                new LobbyAnnouncer().Update(isHost: true, commandOn: true, changes, shareSuiteOn: false));
+            Assert.Equal("Artifact of Command is on: ShareSuite is on this run.",
+                new LobbyAnnouncer().Update(isHost: true, commandOn: true, new Dictionary<SettingKey, bool> { [ModEnabled] = true }, shareSuiteOn: false));
+        }
+
+        [Fact]
+        public void NoLobbyLineAboutTiersWhileShareSuiteIsOffAndStaysOff()
+        {
+            var changes = new Dictionary<SettingKey, bool> { [White] = false };
+            Assert.Null(new LobbyAnnouncer().Update(isHost: true, commandOn: true, changes, shareSuiteOn: false));
+        }
+
+        [Fact]
+        public void EveryPlayerReadsThatShareSuiteIsOffForTheCommandRun()
+        {
+            var config = SharingEverythingCommon();
+            Assert.Equal("ShareSuite is off for this Command run: everything stays with whoever picks it up, money included.",
+                ChatLines.RunStart(shareSuiteOn: false, multiplayer: true, Sharing(config), turnedOffForRun: true));
+            Assert.Null(ChatLines.RunStart(shareSuiteOn: false, multiplayer: false, Sharing(config), turnedOffForRun: true));
+        }
+
+        [Fact]
+        public void ShareSuiteComesBackAfterTheRunOnlyOnceTheRunsPlayersAreGone()
+        {
+            // ShareSuite turning itself back on checks the player count; with the run's players still
+            // there it would start as a multiplayer game's, unlike after the game's own start.
+            Assert.False(RunOverride.CanEndNow(playerMasters: 2, waitedSeconds: 0f));
+            Assert.True(RunOverride.CanEndNow(playerMasters: 0, waitedSeconds: 0f));
+            Assert.True(RunOverride.CanEndNow(playerMasters: 2, waitedSeconds: RunOverride.MaxEndWait));
         }
 
         [Fact]

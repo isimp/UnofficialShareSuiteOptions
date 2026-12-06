@@ -10,7 +10,7 @@ Which entries appear where follows from their names alone, in `src/SharingRules.
 |---|---|
 | On the page | Every entry of type `bool`, `int`, `float`, `double` or `string` outside the `[Debug]` section. `NetworkMessageType` is a `short` and stays off. |
 | Sharing | Entries of `[Settings]` whose key ends in `Shared`: money, equipment and each item tier. |
-| Command choice | The sharing entries except `MoneyShared`, plus `[Balance] SacrificeFixEnabled`. |
+| Command choice | `[Settings] ModEnabled` (row *All of ShareSuite*), the sharing entries except `MoneyShared`, plus `[Balance] SacrificeFixEnabled`. |
 
 A setting or item tier ShareSuite adds later therefore shows up on the page, and gets a Command choice if it is a sharing entry, without a new version of this mod. A renamed or removed entry drops off the page; a Command choice for it is logged as missing at run start and skipped.
 
@@ -28,6 +28,8 @@ On the host (`NetworkServer.active`), `Run.onRunStartGlobal` checks Artifact of 
 
 While the run lasts, nothing of it reaches ShareSuite's file. When any of ShareSuite's entries changes (the page, its `ss_` console commands), `RunOverride.SettingChanged` writes ShareSuite's own values back in memory, saves the file and puts the run's values back, so the file only ever holds ShareSuite's own settings. A changed entry set to something else than the run's value is dropped from the run and keeps the new value.
 
+ShareSuite hooks the game only while `ModEnabled` is true: its `SettingChanged` handler (`ReloadHooks`) removes every hook when it turns false and adds them back when it turns true, as its `ss_Enabled` command does. `Run.Start` raises `onRunStartGlobal` before the first stage is set up, so a Command run with *All of ShareSuite* off runs entirely without ShareSuite's hooks, its money sync in `Update` included. Adding the hooks back reads the player count (`GeneralHooks.IsMultiplayer`) for ShareSuite's Gold Gat change, and `Run.OnDestroy` raises `onRunDestroyGlobal` before it destroys the run's masters. So the run's end waits until `PlayerCharacterMasterController.instances` is empty, at most `RunOverride.MaxEndWait` seconds (`RunOverride.CanEndNow`), and ShareSuite comes back as after the game's own start. A run starting meanwhile ends the old override first.
+
 ShareSuite's `ss_` commands set an entry's `Value` and nothing else; without an argument they print the value, which during a Command run is the run's. `ConfigEntry.Value` raises no event when the new value equals the current one, so a command that sets a held entry to the run's own value is indistinguishable from no command: it holds for the run, and the entry's own value returns at the end. The requirement tests use a fake config file that behaves like BepInEx here, and cover commands outside a run, commands on other entries and on held entries during one, and this case. The page greys out exactly the entries the run holds (`checkIfDisabled`).
 
 `Run.onRunDestroyGlobal`, and the plugin's `OnDestroy` when the game closes, call `RunOverride.End`: every held entry gets its own value back, `SaveOnConfigSet` returns to what it was, and the file is saved if it was saving before. If the game stops without either, the file still holds ShareSuite's own settings.
@@ -36,7 +38,7 @@ Mods that read ShareSuite's entries once at start and keep the values see ShareS
 
 ## Chat lines
 
-Both lines are `Chat.SimpleChatMessage`s sent with `Chat.SendBroadcastChat` by the host, so every player's game shows them without this mod. `PreGameController.onPreGameControllerSetRuleBookGlobal` fires on every rule change in the lobby; `LobbyAnnouncer` posts only when Artifact of Command flips and the Command choices change what is shared, and the line for switching it off only after one for switching it on. The run line waits for the first stage's HUD and three seconds, and is skipped when ShareSuite is off or only one player is in the run (ShareSuite's own multiplayer check, including its `OverrideMultiplayerCheck`).
+Both lines are `Chat.SimpleChatMessage`s sent with `Chat.SendBroadcastChat` by the host, so every player's game shows them without this mod. `PreGameController.onPreGameControllerSetRuleBookGlobal` fires on every rule change in the lobby; `LobbyAnnouncer` posts only when Artifact of Command flips and the Command choices change what is shared, and the line for switching it off only after one for switching it on. The run line waits for the first stage's HUD and three seconds, and is skipped when ShareSuite is off by its own setting or only one player is in the run; when the run's Command choice turned it off, the line says so (ShareSuite's own multiplayer check, including its `OverrideMultiplayerCheck`).
 
 ## Building
 

@@ -1,6 +1,6 @@
 # ShareSuiteSettings
 
-ShareSuite's settings in the game's settings menu, a separate choice per item tier for runs with *Artifact of Command*, and a chat line telling every player what a run shares.
+ShareSuite's settings in the game's settings menu, choices for runs with *Artifact of Command* (all of ShareSuite, or one item tier at a time), and a chat line telling every player what a run shares.
 
 This is an unofficial add-on to ShareSuite, not made by ShareSuite's authors. Please report problems with it on this mod's GitHub page (link at the bottom), not to ShareSuite.
 
@@ -16,13 +16,13 @@ Should a ShareSuite version bring a settings page of its own, ShareSuite's setti
 
 ## Command runs
 
-The page's *In Command runs* section has a choice for every item tier, for equipment and for the Sacrifice drop fix. *Unchanged* keeps ShareSuite's setting, while *On* and *Off* set it for runs with *Artifact of Command* only. That suits players who use a mod giving each of them their own essences, where shared picks would hand out each item twice, and players who want a Command pick to stay with whoever makes it.
+The page's *In Command runs* section has a choice for all of ShareSuite, for every item tier, for equipment and for the Sacrifice drop fix. *Unchanged* keeps ShareSuite's setting, while *On* and *Off* set it for runs with *Artifact of Command* only. That suits players who use a mod giving each of them their own essences, where shared picks would hand out each item twice, and players who want a Command pick to stay with whoever makes it. *All of ShareSuite* set to *Off* plays Command runs without ShareSuite at all, money sharing included.
 
 The change holds for that one run and is never saved into ShareSuite's file, so it is gone when the run ends, even if the game closes mid-run. While it holds, the changed rows are greyed out on the page. ShareSuite's console commands keep working as usual. One made during the run is kept, except one that sets a changed row to the value the run already gave it: that one counts for this run only.
 
 ## Chat
 
-When *Artifact of Command* is switched on in the lobby, the host's game says which tiers the run will or won't share. Once a multiplayer run has started, it says what the run shares, for example *Shared this run: white, green and boss items, plus money.* Both are ordinary chat messages, so every player reads them, and both can be turned off in the page's *Chat* section.
+When *Artifact of Command* is switched on in the lobby, the host's game says which tiers the run will or won't share, or that ShareSuite is off for the run. Once a multiplayer run has started, it says what the run shares, for example *Shared this run: white, green and boss items, plus money.* Both are ordinary chat messages, so every player reads them, and both can be turned off in the page's *Chat* section.
 
 ## Multiplayer
 

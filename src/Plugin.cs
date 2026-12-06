@@ -17,8 +17,9 @@ using UnityEngine.Networking;
 namespace ShareSuiteSettings
 {
     /// <summary>
-    /// Puts ShareSuite's settings into the in-game settings menu, adds a choice per item tier for runs
-    /// with Artifact of Command, and tells every player in chat what a run shares. Everything goes
+    /// Puts ShareSuite's settings into the in-game settings menu, adds a choice per item tier and one
+    /// for all of ShareSuite for runs with Artifact of Command, and tells every player in chat what a
+    /// run shares. Everything goes
     /// through ShareSuite's own config entries, by name; none of ShareSuite's code is touched.
     /// </summary>
     [BepInPlugin(Guid, Name, Version)]
@@ -43,6 +44,7 @@ namespace ShareSuiteSettings
         private readonly LobbyAnnouncer lobby = new LobbyAnnouncer();
         private ConfigStore store;
         private bool runLinePending;
+        private Coroutine pendingEnd;
 
         private void Awake()
         {
@@ -91,9 +93,12 @@ namespace ShareSuiteSettings
             {
                 var key = KeyOf(entry);
                 if (!ShareSuiteRows.HasCommandChoice(key, KindOf(entry))) continue;
-                commandChoices[key] = Config.Bind(CommandSection, ShareSuiteRows.Label(key.Key), CommandChoice.Unchanged,
-                    $"ShareSuite's {key.Key} in runs with Artifact of Command. Unchanged keeps ShareSuite's own setting; "
-                    + "On and Off set it for those runs only and are never saved into ShareSuite's file. Only the host's setting counts.");
+                string what = key == ShareSuiteRows.ModEnabled
+                    ? "All of ShareSuite in runs with Artifact of Command. Off turns ShareSuite off for those runs, money sharing included, "
+                      + "and the choices below then change nothing; On turns it on even when ShareSuite's own setting is off. Unchanged keeps ShareSuite's own setting; "
+                    : $"ShareSuite's {key.Key} in runs with Artifact of Command. Unchanged keeps ShareSuite's own setting; ";
+                commandChoices[key] = Config.Bind(CommandSection, ShareSuiteRows.CommandLabel(key), CommandChoice.Unchanged,
+                    what + "On and Off set it for those runs only and are never saved into ShareSuite's file. Only the host's setting counts.");
             }
 
             lobbyLine = Config.Bind(ChatSection, "Lobby line", true,
@@ -131,7 +136,7 @@ namespace ShareSuiteSettings
                 AddCommandRows();
                 AddChatRows();
                 ModSettingsManager.SetModDescription(
-                    "A choice per item tier for runs with Artifact of Command, and chat lines telling every player what a run shares. "
+                    "A choice per item tier, and one for all of ShareSuite, for runs with Artifact of Command, and chat lines telling every player what a run shares. "
                     + "ShareSuite's own settings are on ShareSuite's page.",
                     Guid, Name);
                 Logger.LogInfo($"Settings page: ShareSuite has its own; {commandChoices.Count} Command choices on this mod's page.");
@@ -151,7 +156,7 @@ namespace ShareSuiteSettings
 
             ModSettingsManager.SetModDescription(
                 "Share items, money and equipment with your party. ShareSuiteSettings shows these settings here, adds a choice per item tier "
-                + "for runs with Artifact of Command, and can tell every player in chat what a run shares.",
+                + "and one for all of ShareSuite for runs with Artifact of Command, and can tell every player in chat what a run shares.",
                 ShareSuiteGuid, shareSuiteName);
             var icon = LoadPackageIcon(shareSuite.Location);
             if (icon != null) ModSettingsManager.SetModIcon(icon, ShareSuiteGuid, shareSuiteName);
@@ -164,7 +169,7 @@ namespace ShareSuiteSettings
             {
                 AddRow(new ChoiceOption(choice.Value, new ChoiceConfig
                 {
-                    name = ShareSuiteRows.Label(choice.Key.Key),
+                    name = ShareSuiteRows.CommandLabel(choice.Key),
                     description = choice.Value.Description.Description,
                 }));
             }
@@ -268,6 +273,7 @@ namespace ShareSuiteSettings
         // Run.Start applies the lobby's rulebook (artifacts included) before onRunStartGlobal fires.
         private void OnRunStart(Run started)
         {
+            StopPendingEnd();
             lobby.Reset();
             runLinePending = false;
             if (!NetworkServer.active) return;
@@ -281,10 +287,31 @@ namespace ShareSuiteSettings
             runLinePending = runLine.Value;
         }
 
+        // The game fires the run's end before it removes the run's players; see RunOverride.CanEndNow.
         private void OnRunEnd(Run ended)
         {
-            run.End();
             runLinePending = false;
+            StopPendingEnd();
+            if (run.Active) pendingEnd = StartCoroutine(EndOnceThePlayersAreGone());
+        }
+
+        private IEnumerator EndOnceThePlayersAreGone()
+        {
+            float waited = 0f;
+            while (!RunOverride.CanEndNow(PlayerCharacterMasterController.instances.Count, waited))
+            {
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+            }
+            pendingEnd = null;
+            run.End();
+        }
+
+        private void StopPendingEnd()
+        {
+            if (pendingEnd == null) return;
+            StopCoroutine(pendingEnd);
+            pendingEnd = null;
         }
 
         private void OnShareSuiteSettingChanged(object sender, SettingChangedEventArgs e)
@@ -306,7 +333,8 @@ namespace ShareSuiteSettings
         {
             if (rules == null || !NetworkServer.active) return;
             bool commandOn = rules.GenerateArtifactMask().HasArtifact(RoR2Content.Artifacts.commandArtifactDef.artifactIndex);
-            string line = lobby.Update(true, commandOn, PlanFor(commandOn));
+            bool shareSuiteOn = !store.TryGet(ShareSuiteRows.ModEnabled, out bool enabled) || enabled;
+            string line = lobby.Update(true, commandOn, PlanFor(commandOn), shareSuiteOn);
             if (line != null && lobbyLine.Value) Broadcast(line);
         }
 
@@ -336,7 +364,7 @@ namespace ShareSuiteSettings
                                || (store.TryGet(ShareSuiteRows.OverrideMultiplayerCheck, out bool forced) && forced);
             var sharing = ShareSuiteEntries().OfType<ConfigEntry<bool>>()
                 .Select(e => new KeyValuePair<SettingKey, bool>(KeyOf(e), e.Value));
-            string line = ChatLines.RunStart(on, multiplayer, sharing);
+            string line = ChatLines.RunStart(on, multiplayer, sharing, turnedOffForRun: run.Covers(ShareSuiteRows.ModEnabled));
             if (line != null) Broadcast(line);
         }
 
